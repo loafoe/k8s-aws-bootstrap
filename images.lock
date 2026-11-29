@@ -3,7 +3,7 @@
 # Read it back with: grep -v '^#' images.lock | sort -u
 
 # --- charts/bootstrap (jobs + shutdown)
-alpine/k8s:1.37.2
+alpine/k8s:1.37.3
 # --- charts/amazon-eks-pod-identity-webhook
 public.ecr.aws/eks/amazon-eks-pod-identity-webhook:v0.6.19
 # --- charts/argocd

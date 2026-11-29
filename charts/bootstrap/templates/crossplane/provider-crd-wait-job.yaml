@@ -53,7 +53,7 @@ spec:
       containers:
       - name: wait
         # renovate: datasource=docker depName=alpine/k8s
-        image: alpine/k8s:1.37.2
+        image: alpine/k8s:1.37.3
         securityContext:
           allowPrivilegeEscalation: false
           runAsNonRoot: true
