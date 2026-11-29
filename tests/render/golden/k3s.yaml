@@ -24025,7 +24025,7 @@ spec:
   source:
     repoURL: oci://ghcr.io/philips-software/helm-charts/crossplane-functions
     # renovate: datasource=docker depName=ghcr.io/philips-software/helm-charts/crossplane-functions
-    targetRevision: 0.0.24
+    targetRevision: 0.0.25
     path: .
     helm:
       valuesObject:
