@@ -90,7 +90,7 @@ registry.k8s.io/autoscaling/vpa-recommender:1.8.1
 registry.k8s.io/autoscaling/vpa-updater:1.8.1
 registry.k8s.io/ingress-nginx/kube-webhook-certgen:v20231011-8b53cabe0
 # --- app common-bootstrap
-docker.io/alpine/k8s:1.37.2
+docker.io/alpine/k8s:1.37.3
 # --- app crossplane-functions
 ghcr.io/crossplane-contrib/function-auto-ready:v0.7.5
 ghcr.io/crossplane-contrib/function-environment-configs:v0.9.3
