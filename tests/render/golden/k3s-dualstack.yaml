@@ -23319,7 +23319,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/argocd
-    targetRevision: argocd-10.20.0-0.1.22
+    targetRevision: argocd-10.20.4-0.1.24
     helm:
       valuesObject:
         argo-cd:
@@ -23395,7 +23395,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/amazon-eks-pod-identity-webhook
-    targetRevision: amazon-eks-pod-identity-webhook-2.6.6-0.1.2
+    targetRevision: amazon-eks-pod-identity-webhook-2.7.0-0.1.3
     helm:
       valuesObject:
         amazon-eks-pod-identity-webhook:
@@ -23447,7 +23447,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/aws-ebs-csi-driver
-    targetRevision: aws-ebs-csi-driver-2.68.1-0.1.7
+    targetRevision: aws-ebs-csi-driver-2.69.0-0.1.8
     helm:
       valuesObject:
         aws-ebs-csi-driver:
@@ -23929,7 +23929,7 @@ spec:
         crossplaneCompositions:
           repoURL: https://github.com/loafoe/crossplane-compositions
           # renovate: datasource=github-tags depName=loafoe/crossplane-compositions
-          targetRevision: v0.0.60
+          targetRevision: v0.0.61
           path: kustomize
         # argocd.project.sourceRepos removed 2026-10-25: chart >=2.0.0 split
         # the single common-bootstrap AppProject into argocd.projects.infra /
