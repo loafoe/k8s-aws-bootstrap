@@ -22,13 +22,14 @@
     },
     {
       // The pin actually lives in a .tpl file (Karpenter EC2NodeClass
-      // userData), not a .yaml/.yml one -- the original managerFilePatterns
-      // here only matched '.ya?ml$', so this manager never actually scanned
-      // the file it was written for and silently never fired since it was
-      // added (2026-10-23, commit 4241579). Confirmed empirically: no
-      // Renovate PR has ever touched this value, and it's still pinned at
-      // the same v1.37.0 set by that commit despite loafoe/cloud-provider-aws
-      // having since published v1.37.1.
+      // userData), not a .yaml/.yml one -- the manager added in commit
+      // 4241579 (2026-10-23) used managerFilePatterns matching only
+      // '.ya?ml$', so it never scanned this file and silently never fired.
+      // Fixed in 5ec9338 (2026-12-03) by pointing the pattern at the exact
+      // file. Verified both via a `renovate --platform=local` dry run and
+      // live: the fixed manager opened PR #487 bumping
+      // loafoe/cloud-provider-aws v1.37.0 -> v1.37.1, merged the same day
+      // (the .tpl file's ECR_CREDENTIAL_PROVIDER_VERSION now reads v1.37.1).
       customType: 'regex',
       managerFilePatterns: [
         '/^charts/bootstrap/templates/karpenter/_k3s-userdata\\.tpl$/',
