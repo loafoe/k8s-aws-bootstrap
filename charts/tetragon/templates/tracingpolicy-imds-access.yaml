@@ -19,6 +19,12 @@
 # every node, including the non-Karpenter master, which drowned out everything else this
 # policy exists to surface. Tetragon selectors are short-circuit OR (first match wins), so
 # this exclusion selector must stay ahead of the general Post selector below.
+#
+# matchParentBinaries requires the daemon's parents_map (--parents-map-enabled in
+# charts/tetragon/values.yaml's tetragon.tetragon.extraArgs) - without it Tetragon rejects
+# the whole policy at load time (terminal error, 0 sensors, 0 events), not just the one
+# selector. Confirmed live 2026-12-03: this policy was down ~09:32-~10:05 UTC the first time
+# this selector shipped ahead of that flag.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
