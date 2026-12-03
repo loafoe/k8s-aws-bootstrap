@@ -20,11 +20,22 @@
 # policy exists to surface. Tetragon selectors are short-circuit OR (first match wins), so
 # this exclusion selector must stay ahead of the general Post selector below.
 #
-# matchParentBinaries requires the daemon's parents_map (--parents-map-enabled in
-# charts/tetragon/values.yaml's tetragon.tetragon.extraArgs) - without it Tetragon rejects
-# the whole policy at load time (terminal error, 0 sensors, 0 events), not just the one
-# selector. Confirmed live 2026-12-03: this policy was down ~09:32-~10:05 UTC the first time
-# this selector shipped ahead of that flag.
+# Two things learned the hard way getting this selector right, both confirmed against the
+# real dip-ce-k3s-eu agents and the upstream Go source (pkg/selectors/kernel.go), not assumed:
+#   1. matchParentBinaries requires the daemon's parents_map (--parents-map-enabled in
+#      charts/tetragon/values.yaml's tetragon.tetragon.extraArgs) - without it Tetragon
+#      rejects the WHOLE policy at load time (terminal error, 0 sensors, 0 events), not just
+#      this one selector. This policy was fully down 2026-12-03 ~09:32-~14:00 UTC the first
+#      time this selector shipped ahead of that flag.
+#   2. Even with parents_map enabled, a "Postfix" op here parsed and loaded with no error but
+#      never actually matched at runtime (curl kept getting Posted, parent_binary correctly
+#      shown as /usr/bin/setup-policy-routes in the event itself) - the policy looked healthy
+#      (state=enabled, a real sensor) while still doing nothing for the thing this selector
+#      exists for. "In" against the exact absolute paths (confirmed live via `tetra getevents`)
+#      is what Tetragon's own docs use for this selector and is what actually suppresses it -
+#      verified live by watching real events, not just checking policy load state or a
+#      metrics counter (which turned out to keep incrementing on Post, not stay flat only
+#      when truly suppressed - load_error and a frozen counter look identical from outside).
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -47,13 +58,13 @@ spec:
                 - "169.254.169.254"
                 - "fd00:ec2::254"
           matchBinaries:
-            - operator: "Postfix"
+            - operator: "In"
               values:
-                - "/curl"
+                - "/usr/bin/curl"
           matchParentBinaries:
-            - operator: "Postfix"
+            - operator: "In"
               values:
-                - "/setup-policy-routes"
+                - "/usr/bin/setup-policy-routes"
           matchActions:
             - action: NoPost
         - matchArgs:
