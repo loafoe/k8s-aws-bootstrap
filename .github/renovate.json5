@@ -7,6 +7,12 @@
     'config:best-practices',
     ':disableDependencyDashboard',
   ],
+  // Cooldown: don't raise a PR for a release until it's been out this long,
+  // so a just-published, not-yet-settled version never gets picked up
+  // immediately. Keep update PRs un-gated (see provider-zitadel's
+  // 4a8c427 for why a fast-release, grouped dependency can otherwise stall
+  // its whole group's PR forever) and never gate an actual vulnerability fix.
+  minimumReleaseAge: '2 days',
   customManagers: [
     {
       customType: 'regex',
