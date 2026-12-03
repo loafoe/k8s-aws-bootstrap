@@ -11,31 +11,40 @@
 # tcp_connect fires in the caller's own network namespace before any packet leaves, so it
 # also records attempts that IMDSv2's hop limit or a network policy would stop.
 #
-# Known baseline, excluded below: amazon-ec2-net-utils (shipped in every AL2023 AMI, not
-# something we added) runs refresh-policy-routes@<iface>.timer roughly every 60s per ENI to
-# keep policy routes current, and each refresh's setup-policy-routes script curls an IMDSv2
-# token plus interface metadata (lib/lib.sh's make_token_request/get_token). That alone was
-# good for ~600-1,080 setup-policy-routes execs and ~5-10k IMDS curls per node per day on
-# every node, including the non-Karpenter master, which drowned out everything else this
-# policy exists to surface. Tetragon selectors are short-circuit OR (first match wins), so
-# this exclusion selector must stay ahead of the general Post selector below.
+# Known baseline, NOT excluded (tried and reverted, see below): amazon-ec2-net-utils
+# (shipped in every AL2023 AMI, not something we added) runs
+# refresh-policy-routes@<iface>.timer roughly every 60s per ENI to keep policy routes
+# current, and each refresh's setup-policy-routes script curls an IMDSv2 token plus
+# interface metadata (lib/lib.sh's make_token_request/get_token). That alone is good for
+# ~600-1,080 setup-policy-routes execs and ~5-10k IMDS curls per node per day on every node,
+# including the non-Karpenter master - real noise, but rate-limited to one Post per process
+# per minute below, so it's throttled rather than silent.
 #
-# Two things learned the hard way getting this selector right, both confirmed against the
-# real dip-ce-k3s-eu agents and the upstream Go source (pkg/selectors/kernel.go), not assumed:
-#   1. matchParentBinaries requires the daemon's parents_map (--parents-map-enabled in
-#      charts/tetragon/values.yaml's tetragon.tetragon.extraArgs) - without it Tetragon
-#      rejects the WHOLE policy at load time (terminal error, 0 sensors, 0 events), not just
-#      this one selector. This policy was fully down 2026-12-03 ~09:32-~14:00 UTC the first
-#      time this selector shipped ahead of that flag.
-#   2. Even with parents_map enabled, a "Postfix" op here parsed and loaded with no error but
-#      never actually matched at runtime (curl kept getting Posted, parent_binary correctly
-#      shown as /usr/bin/setup-policy-routes in the event itself) - the policy looked healthy
-#      (state=enabled, a real sensor) while still doing nothing for the thing this selector
-#      exists for. "In" against the exact absolute paths (confirmed live via `tetra getevents`)
-#      is what Tetragon's own docs use for this selector and is what actually suppresses it -
-#      verified live by watching real events, not just checking policy load state or a
-#      metrics counter (which turned out to keep incrementing on Post, not stay flat only
-#      when truly suppressed - load_error and a frozen counter look identical from outside).
+# 2026-12-03: tried excluding this pair via a matchBinaries(curl)/matchParentBinaries
+# (setup-policy-routes) -> NoPost selector ahead of the general Post selector (Tetragon
+# selectors are short-circuit OR, first match wins). Reverted; do not reintroduce until the
+# upstream bug below is fixed. Two things found the hard way, both confirmed against the
+# real dip-ce-k3s-eu agents and the upstream Go source, not assumed:
+#   1. matchParentBinaries requires the daemon's parents_map (--parents-map-enabled). Without
+#      it, Tetragon rejects the WHOLE policy at load time (terminal error, 0 sensors, 0
+#      events), not just the one selector using it. This policy was fully down 2026-12-03
+#      ~09:32-~14:00 UTC the first time this selector shipped without that flag set.
+#   2. Even with parents_map enabled and the flag set (confirmed via `tetra tracingpolicy
+#      list`: state=enabled, a real sensor loaded, no load error), the exclusion never
+#      actually matched at runtime, with either a "Postfix" or an exact-path "In" operator on
+#      matchParentBinaries - curl kept getting Posted every time, with parent_binary
+#      correctly shown as /usr/bin/setup-policy-routes in the event itself. Confirmed live via
+#      `tetra getevents` (the only reliable ground truth here - policy load state and the
+#      tetragon_policy_events_total metric both looked identical whether truly suppressing or
+#      silently not matching at all). Root cause is a confirmed, currently open upstream
+#      Tetragon bug: matchParentBinaries is never wired up for kprobe-type sensors (only the
+#      execve sensor sets PARENTS_MAP_ENABLED in its BPF rodata - pkg/sensors/base/base.go;
+#      every other sensor type, including this policy's tcp_connect kprobe, leaves it zero
+#      regardless of the daemon flag). See cilium/tetragon#5069 (open) and the unmerged fix
+#      attempt cilium/tetragon#4888, where even the proposed fix branch still didn't resolve
+#      it for the reporter. No selector operator or syntax works around this - it needs an
+#      upstream fix. Revisit matchParentBinaries-based exclusion once a Tetragon release
+#      ships a working fix for #5069; until then this policy stays general + rate-limited.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -57,25 +66,10 @@ spec:
               values:
                 - "169.254.169.254"
                 - "fd00:ec2::254"
-          matchBinaries:
-            - operator: "In"
-              values:
-                - "/usr/bin/curl"
-          matchParentBinaries:
-            - operator: "In"
-              values:
-                - "/usr/bin/setup-policy-routes"
-          matchActions:
-            - action: NoPost
-        - matchArgs:
-            - index: 0
-              operator: "DAddr"
-              values:
-                - "169.254.169.254"
-                - "fd00:ec2::254"
           matchActions:
             - action: Post
               # One event per process per minute: the SSM agent and SDK credential refreshes
-              # poll IMDS continuously, and the first connect is the signal.
+              # (and setup-policy-routes) poll IMDS continuously, and the first connect is
+              # the signal.
               rateLimit: "1m"
               rateLimitScope: "process"

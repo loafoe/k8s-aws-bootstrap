@@ -39,15 +39,6 @@ tetragon:
     # Exposes namespace/pod/workload on every event; pod association via the k8s API.
     enableK8sAPI: true
 
-    # parents-map-enabled turns on the agent's parents_map eBPF map, required before any
-    # kprobe selector's matchParentBinaries can be used (templates/tracingpolicy-imds-access.yaml
-    # excludes a known-noisy curl/setup-policy-routes pair this way) - without it the whole
-    # policy using matchParentBinaries fails to load as a terminal error (confirmed live
-    # 2026-12-03: 0 sensors, 0 events, not just the one selector). Default parents-map-entries
-    # (32768) is untouched; this cluster's node count is nowhere near that.
-    extraArgs:
-      parents-map-enabled: true
-
     prometheus:
       # "pod" dropped from the upstream default: per-pod series churn with every rollout and
       # Karpenter drift roll, and namespace+workload+binary is what an alert keys on.
