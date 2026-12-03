@@ -1,6 +1,6 @@
 apiVersion: v2
 name: tetragon
-version: 0.1.0
+version: 0.1.1
 description: Thin wrapper for Tetragon (eBPF runtime security observability), with report-only TracingPolicies
 dependencies:
   - name: tetragon
