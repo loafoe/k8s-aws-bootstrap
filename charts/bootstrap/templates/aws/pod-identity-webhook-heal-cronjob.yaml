@@ -12,9 +12,13 @@
 # existing pods — only a pod delete (triggering ReplicaSet recreation) passes
 # the new pod through the now-ready webhook.
 #
-# This CronJob runs every 2 minutes and dynamically discovers ALL
-# IRSA-annotated ServiceAccounts (no hardcoded list to maintain). For each,
-# it checks if pods are missing the aws-iam-token volume:
+# This CronJob runs every 5 minutes (same cadence as the sibling
+# cilium-operator-healer-cronjob; a 2-minute cadence was the original
+# default but Tetragon's exec metrics flagged this job as a top source of
+# process-exec event volume - almost all of it from the common no-op case,
+# see the script's single-pass discovery below) and dynamically discovers
+# ALL IRSA-annotated ServiceAccounts (no hardcoded list to maintain). For
+# each, it checks if pods are missing the aws-iam-token volume:
 #   - Deployment-owned pods (Pod -> ReplicaSet -> Deployment): triggers a
 #     rollout restart of the Deployment.
 #   - Pods with no ReplicaSet owner (StatefulSets, DaemonSets, and
@@ -99,7 +103,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "3"
 spec:
-  schedule: "*/2 * * * *"
+  schedule: "*/5 * * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
@@ -178,10 +182,15 @@ spec:
               # ---------------------------------------------------------------
               echo "Checking pod-identity-webhook readiness..."
 
-              WEBHOOK_NS=$(kubectl get mutatingwebhookconfiguration amazon-eks-pod-identity-webhook \
-                -o jsonpath='{.webhooks[0].clientConfig.service.namespace}' 2>/dev/null || true)
-              WEBHOOK_SVC=$(kubectl get mutatingwebhookconfiguration amazon-eks-pod-identity-webhook \
-                -o jsonpath='{.webhooks[0].clientConfig.service.name}' 2>/dev/null || true)
+              # One kubectl call for both fields (was two, one per field) -
+              # jsonpath can emit several expressions in a single template.
+              WEBHOOK_SVC_INFO=$(kubectl get mutatingwebhookconfiguration amazon-eks-pod-identity-webhook \
+                -o jsonpath='{.webhooks[0].clientConfig.service.namespace} {.webhooks[0].clientConfig.service.name}' \
+                2>/dev/null || true)
+              # shellcheck disable=SC2086
+              set -- $WEBHOOK_SVC_INFO
+              WEBHOOK_NS="${1:-}"
+              WEBHOOK_SVC="${2:-}"
 
               if [ -z "$WEBHOOK_NS" ] || [ -z "$WEBHOOK_SVC" ]; then
                 echo "MutatingWebhookConfiguration 'amazon-eks-pod-identity-webhook' not found or incomplete. Skipping."
@@ -199,120 +208,135 @@ spec:
               echo "✅ pod-identity-webhook is ready (endpoints: $READY_ENDPOINTS)"
 
               # ---------------------------------------------------------------
-              # 2. Discover IRSA-dependent workloads dynamically.
+              # 2. Discover IRSA-dependent workloads dynamically, in ONE pass.
               #    Find all ServiceAccounts annotated with
-              #    eks.amazonaws.com/role-arn, then check if their pods were
-              #    properly mutated (have the aws-iam-token volume).
+              #    eks.amazonaws.com/role-arn, and every non-terminal pod,
+              #    cluster-wide, ONE kubectl call each - then cross-reference
+              #    them in a single jq pass to find pods that use one of
+              #    those ServiceAccounts but are missing the webhook's
+              #    aws-iam-token volume.
               #
-              #    This is self-maintaining: any new workload that uses IRSA
-              #    is automatically covered without updating this script.
+              #    The previous version issued one `kubectl get pods -n $ns`
+              #    call PER IRSA-annotated ServiceAccount, every single run.
+              #    This job runs every 5 minutes and is a no-op almost every
+              #    time (nothing to heal), so that was pure overhead: on a
+              #    cluster with N such ServiceAccounts it forked N extra
+              #    kubectl+jq processes every run for no benefit - Tetragon's
+              #    process-exec metrics flagged this job as a top noise
+              #    source as a direct result. Cross-referencing one
+              #    cluster-wide ServiceAccount list against one cluster-wide
+              #    pod list costs the same 2 kubectl calls regardless of N.
+              #
+              #    This is still self-maintaining: any new workload that uses
+              #    IRSA is automatically covered without updating this script.
               # ---------------------------------------------------------------
-              HEAL_COUNT_FILE=$(mktemp)
-              echo "0" > "$HEAL_COUNT_FILE"
-
               echo ""
-              echo "Discovering IRSA-annotated ServiceAccounts..."
+              echo "Discovering IRSA-annotated ServiceAccounts and pods..."
 
-              # Get all ServiceAccounts with the IRSA annotation across all namespaces
-              SA_LIST=$(kubectl get serviceaccounts --all-namespaces -o json | \
-                jq -r '.items[] |
-                  select(.metadata.annotations["eks.amazonaws.com/role-arn"] != null) |
-                  "\(.metadata.namespace) \(.metadata.name)"' 2>/dev/null || true)
+              SA_FILE="$(mktemp)"
+              PODS_FILE="$(mktemp)"
+              kubectl get serviceaccounts --all-namespaces -o json \
+                >"$SA_FILE" 2>/dev/null || echo '{"items":[]}' >"$SA_FILE"
+              kubectl get pods --all-namespaces \
+                --field-selector=status.phase!=Succeeded,status.phase!=Failed \
+                -o json >"$PODS_FILE" 2>/dev/null || echo '{"items":[]}' >"$PODS_FILE"
 
-              if [ -z "$SA_LIST" ]; then
-                echo "No IRSA-annotated ServiceAccounts found. Nothing to check."
-                rm -f "$HEAL_COUNT_FILE"
+              # Emits "namespace sa_name pod_name" for every non-terminal pod
+              # that uses an IRSA-annotated ServiceAccount but is missing the
+              # aws-iam-token volume the webhook would have injected.
+              UNMUTATED_FILE="$(mktemp)"
+              jq -n -r --slurpfile sas "$SA_FILE" --slurpfile pods "$PODS_FILE" '
+                ($sas[0].items // [] |
+                  map(select(.metadata.annotations["eks.amazonaws.com/role-arn"] != null) |
+                    "\(.metadata.namespace)/\(.metadata.name)")) as $irsa_sas |
+                ($pods[0].items // [] | map(select(.metadata.deletionTimestamp == null)))[] |
+                select("\(.metadata.namespace)/\(.spec.serviceAccountName)" as $k | $irsa_sas | index($k) != null) |
+                select(.spec.volumes // [] | map(.name) | contains(["aws-iam-token"]) | not) |
+                "\(.metadata.namespace) \(.spec.serviceAccountName) \(.metadata.name)"
+              ' >"$UNMUTATED_FILE" 2>/dev/null || true
+              rm -f "$SA_FILE" "$PODS_FILE"
+
+              if [ ! -s "$UNMUTATED_FILE" ]; then
+                echo "✅ All IRSA-dependent pods are properly mutated. Nothing to do."
+                rm -f "$UNMUTATED_FILE"
                 exit 0
               fi
 
-              echo "$SA_LIST" | while read -r ns sa_name; do
+              # Rare path from here on (something is actually unmutated) -
+              # reading from a file (not a pipe) keeps this loop in the
+              # current shell, so a plain variable counter works with no
+              # subshell/tempfile workaround needed.
+              HEALED=0
+              RESTARTED_DEPLOYMENTS=""
+              PREV_GROUP=""
+              while read -r ns sa_name pod; do
                 [ -z "$ns" ] && continue
 
-                # Find non-terminal pods using this ServiceAccount
-                PODS_JSON=$(kubectl get pods -n "$ns" \
-                  --field-selector=status.phase!=Succeeded,status.phase!=Failed \
-                  -o json 2>/dev/null || echo '{"items":[]}')
+                GROUP="$ns/$sa_name"
+                if [ "$GROUP" != "$PREV_GROUP" ]; then
+                  echo ""
+                  echo "⚠️  Found unmutated pod(s) in $ns (ServiceAccount: $sa_name):"
+                  PREV_GROUP="$GROUP"
+                fi
+                echo "   - $pod"
 
-                # Filter to pods using this specific ServiceAccount and missing the token volume
-                UNMUTATED=$(echo "$PODS_JSON" | jq -r --arg sa "$sa_name" '
-                  .items[] |
-                  select(.spec.serviceAccountName == $sa) |
-                  select(.metadata.deletionTimestamp == null) |
-                  select(.spec.volumes // [] | map(.name) | contains(["aws-iam-token"]) | not) |
-                  .metadata.name' 2>/dev/null || true)
+                # Walk the owner chain: Pod → ReplicaSet → Deployment
+                OWNER_RS=$(kubectl get pod "$pod" -n "$ns" \
+                  -o jsonpath='{.metadata.ownerReferences[?(@.kind=="ReplicaSet")].name}' 2>/dev/null || true)
 
-                if [ -z "$UNMUTATED" ]; then
+                if [ -z "$OWNER_RS" ]; then
+                  # No ReplicaSet owner: this is a StatefulSet/DaemonSet/
+                  # operator-managed pod (e.g. CloudNativePG). Delete it
+                  # directly so its controller recreates it through
+                  # admission - unless it's a database primary, which
+                  # needs a graceful switchover first, not an abrupt delete.
+                  POD_ROLE=$(kubectl get pod "$pod" -n "$ns" \
+                    -o jsonpath='{.metadata.labels.role}' 2>/dev/null || true)
+
+                  if [ "$POD_ROLE" = "primary" ]; then
+                    echo "   → Pod $pod has no ReplicaSet owner and is labeled role=primary - NOT deleting automatically."
+                    echo "     This looks like a database primary (e.g. CloudNativePG). Deleting it outright can lose"
+                    echo "     the last few seconds of async-replicated writes. Promote a healthy replica first, e.g.:"
+                    echo "     kubectl cnpg promote <cluster-name> <replica-pod> -n $ns"
+                    continue
+                  fi
+
+                  echo "   → Pod $pod has no ReplicaSet owner, deleting directly so its controller recreates it"
+                  kubectl delete pod "$pod" -n "$ns" --wait=false
+                  HEALED=$((HEALED + 1))
                   continue
                 fi
 
-                echo ""
-                echo "⚠️  Found unmutated pods in $ns (ServiceAccount: $sa_name):"
-                echo "$UNMUTATED" | sed 's/^/   - /'
+                OWNER_DEPLOY=$(kubectl get replicaset "$OWNER_RS" -n "$ns" \
+                  -o jsonpath='{.metadata.ownerReferences[?(@.kind=="Deployment")].name}' 2>/dev/null || true)
 
-                # Determine the owning Deployment for each unmutated pod and restart it.
-                # We collect unique deployments to avoid restarting the same one multiple times.
-                RESTARTED_DEPLOYMENTS=""
-                for pod in $UNMUTATED; do
-                  # Walk the owner chain: Pod → ReplicaSet → Deployment
-                  OWNER_RS=$(kubectl get pod "$pod" -n "$ns" \
-                    -o jsonpath='{.metadata.ownerReferences[?(@.kind=="ReplicaSet")].name}' 2>/dev/null || true)
+                if [ -z "$OWNER_DEPLOY" ]; then
+                  echo "   → ReplicaSet $OWNER_RS has no Deployment owner, skipping"
+                  continue
+                fi
 
-                  if [ -z "$OWNER_RS" ]; then
-                    # No ReplicaSet owner: this is a StatefulSet/DaemonSet/
-                    # operator-managed pod (e.g. CloudNativePG). Delete it
-                    # directly so its controller recreates it through
-                    # admission - unless it's a database primary, which
-                    # needs a graceful switchover first, not an abrupt delete.
-                    POD_ROLE=$(kubectl get pod "$pod" -n "$ns" \
-                      -o jsonpath='{.metadata.labels.role}' 2>/dev/null || true)
+                # Skip if we already restarted this deployment (namespace-qualified:
+                # two different namespaces can have same-named Deployments)
+                DEPLOY_KEY="$ns/$OWNER_DEPLOY"
+                if echo "$RESTARTED_DEPLOYMENTS" | grep -qw "$DEPLOY_KEY"; then
+                  continue
+                fi
 
-                    if [ "$POD_ROLE" = "primary" ]; then
-                      echo "   → Pod $pod has no ReplicaSet owner and is labeled role=primary - NOT deleting automatically."
-                      echo "     This looks like a database primary (e.g. CloudNativePG). Deleting it outright can lose"
-                      echo "     the last few seconds of async-replicated writes. Promote a healthy replica first, e.g.:"
-                      echo "     kubectl cnpg promote <cluster-name> <replica-pod> -n $ns"
-                      continue
-                    fi
-
-                    echo "   → Pod $pod has no ReplicaSet owner, deleting directly so its controller recreates it"
-                    kubectl delete pod "$pod" -n "$ns" --wait=false
-                    CURRENT=$(cat "$HEAL_COUNT_FILE")
-                    echo $((CURRENT + 1)) > "$HEAL_COUNT_FILE"
-                    continue
-                  fi
-
-                  OWNER_DEPLOY=$(kubectl get replicaset "$OWNER_RS" -n "$ns" \
-                    -o jsonpath='{.metadata.ownerReferences[?(@.kind=="Deployment")].name}' 2>/dev/null || true)
-
-                  if [ -z "$OWNER_DEPLOY" ]; then
-                    echo "   → ReplicaSet $OWNER_RS has no Deployment owner, skipping"
-                    continue
-                  fi
-
-                  # Skip if we already restarted this deployment
-                  if echo "$RESTARTED_DEPLOYMENTS" | grep -qw "$OWNER_DEPLOY"; then
-                    continue
-                  fi
-
-                  echo "   → Triggering rollout restart for $ns/$OWNER_DEPLOY"
-                  kubectl rollout restart deployment/"$OWNER_DEPLOY" -n "$ns"
-                  RESTARTED_DEPLOYMENTS="$RESTARTED_DEPLOYMENTS $OWNER_DEPLOY"
-                  # Increment the counter in the file (works across subshell boundary)
-                  CURRENT=$(cat "$HEAL_COUNT_FILE")
-                  echo $((CURRENT + 1)) > "$HEAL_COUNT_FILE"
-                done
-              done
+                echo "   → Triggering rollout restart for $ns/$OWNER_DEPLOY"
+                kubectl rollout restart deployment/"$OWNER_DEPLOY" -n "$ns"
+                RESTARTED_DEPLOYMENTS="$RESTARTED_DEPLOYMENTS $DEPLOY_KEY"
+                HEALED=$((HEALED + 1))
+              done <"$UNMUTATED_FILE"
+              rm -f "$UNMUTATED_FILE"
 
               # ---------------------------------------------------------------
               # 3. Report
               # ---------------------------------------------------------------
-              HEALED=$(cat "$HEAL_COUNT_FILE")
-              rm -f "$HEAL_COUNT_FILE"
               echo ""
               if [ "$HEALED" -gt 0 ]; then
-                echo "🔧 Triggered rollout restart for $HEALED deployment(s) with unmutated pods."
+                echo "🔧 Triggered rollout restart/delete for $HEALED workload(s) with unmutated pods."
               else
-                echo "✅ All IRSA-dependent pods are properly mutated. Nothing to do."
+                echo "✅ Found unmutated pods, but nothing new to restart (already handled above, or awaiting manual action)."
               fi
           # Schedule on control-plane / system nodes (always available)
           affinity:
