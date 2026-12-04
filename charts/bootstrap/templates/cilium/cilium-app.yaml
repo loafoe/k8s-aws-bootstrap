@@ -11,7 +11,12 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/cilium
-    targetRevision: cilium-1.20.5-0.1.8
+    # TEST ONLY: normally a pinned release tag (cilium-1.20.5-0.1.8), deliberately
+    # decoupled from this Application's own bootstrapRevision so a bootstrap-set
+    # branch can't accidentally move the Cilium version. Pointed at the PQC test
+    # branch itself here so the cilium-1.21.0-pre.5 bump actually reaches the
+    # cluster. Revert to a real tag before merging.
+    targetRevision: test/cilium-1.21-pre5-pqc
     helm:
       valuesObject:
         cilium:
