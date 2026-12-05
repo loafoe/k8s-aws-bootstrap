@@ -148,12 +148,25 @@ spec:
             volumeMounts:
             - name: tmp
               mountPath: /tmp
+            # 32Mi/64Mi was right-sized when this job was added (2026-08-14),
+            # but step 2 below fetches a full, cluster-wide `kubectl get pods
+            # -A -o json` (every container/env/volume field, not narrowed) to
+            # cross-reference against every ServiceAccount - its cost scales
+            # with total cluster pod count, not with how many pods actually
+            # need healing. On dip-ce-k3s-eu (128 pods/36 namespaces as of
+            # 2026-12-05, grown steadily since this job's creation) that one
+            # call alone peaks at ~60MiB RSS, leaving the 64Mi limit almost
+            # no headroom for the shell/kubectl/alpine baseline or the jq
+            # cross-reference step that runs right after it - causing an
+            # intermittent OOMKill (job retries succeeded on the same run,
+            # masking it as a transient blip rather than a sizing problem).
+            # 256Mi/128Mi gives real headroom for further cluster growth.
             resources:
               requests:
                 cpu: 10m
-                memory: 32Mi
+                memory: 128Mi
               limits:
-                memory: 64Mi
+                memory: 256Mi
             command:
             - sh
             - -c
