@@ -39,6 +39,19 @@ tetragon:
     # Exposes namespace/pod/workload on every event; pod association via the k8s API.
     enableK8sAPI: true
 
+    # SELinux (nodeOs: al2027, selinuxMode: enforcing in k3s-on-ec2; a no-op where SELinux is
+    # permissive or disabled, AL2023's default): container_t has no "bpf" class permissions
+    # of its own, so the agent's capabilities (SYS_ADMIN etc., below) aren't enough — denied
+    # { map_create } loading the BPF programs, then denied { write } on its own /var/run pid
+    # file (container_t can't write a dir labelled container_var_run_t either). spc_t is the
+    # one container-selinux type with both. Verified live on a throwaway al2027 cluster
+    # (fleet01, 2026-12-08): `semodule -DB` (container-selinux ships these as dontaudit, so
+    # they never reach the audit log otherwise) surfaced both denials; this type alone, no
+    # capability change, cleared them.
+    securityContext:
+      seLinuxOptions:
+        type: spc_t
+
     prometheus:
       # "pod" dropped from the upstream default: per-pod series churn with every rollout and
       # Karpenter drift roll, and namespace+workload+binary is what an alert keys on.

@@ -57,6 +57,17 @@ spire:
       limits:
         memory: 128Mi
     socketPath: /run/spire/agent-sockets/spire-agent.sock
+    # SELinux (nodeOs: al2027, selinuxMode: enforcing in k3s-on-ec2; a no-op where SELinux is
+    # permissive or disabled, AL2023's default): the socketAlternate and fsGroupFix init
+    # containers below only set runAsUser/runAsGroup, so they inherit this from the pod.
+    # Without it, container_t denied their `ln`/`chown` write+setattr on the socket-dir
+    # volume (labelled container_var_run_t) -- dontaudit-suppressed by container-selinux, so
+    # `semodule -DB` was needed to see it at all. Same type as the tetragon chart's fix
+    # (charts/tetragon/values.yaml) for the same reason. Verified live on a throwaway al2027
+    # cluster (fleet01, 2026-12-08).
+    podSecurityContext:
+      seLinuxOptions:
+        type: spc_t
     # The chart's socketAlternate init container (it symlinks the CSI socket's alternate
     # names) defaults to cgr.dev/chainguard/bash -- the last cgr.dev reference in the
     # dependency set. It only runs `sh -xc` with readlink/ln/rm, so any POSIX shell does.
