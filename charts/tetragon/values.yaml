@@ -94,3 +94,13 @@ tetragon:
         memory: 16Mi
       limits:
         memory: 64Mi
+    # SELinux (nodeOs: al2027, selinuxMode: enforcing in k3s-on-ec2; a no-op where SELinux is
+    # permissive or disabled, AL2023's default): only surfaces once the `tetragon` container
+    # above actually runs under spc_t and writes tetragon.log -- before that fix this sidecar
+    # never had anything to read. Plain container_t is denied `read` on the file (`tail: ...
+    # Permission denied`, dontaudit-suppressed); doesn't crash the pod (`tail` just sits idle),
+    # it silently breaks `kubectl logs -c export-stdout`. Same type as the main container.
+    # Verified live on a throwaway al2027 cluster (fleet11, 2026-12-08).
+    securityContext:
+      seLinuxOptions:
+        type: spc_t
