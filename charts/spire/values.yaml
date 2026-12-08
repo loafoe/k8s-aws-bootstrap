@@ -121,12 +121,14 @@ spire:
     # above): denied write on the CSI-mounted spire-agent.sock (container_var_run_t) dialing
     # the Workload API -- readiness/liveness probes then fail (HTTP 500) and the container
     # restart-loops. dontaudit-suppressed, same pattern as spire-agent's init containers
-    # above, but spc_t is NOT a fix here: this Deployment's namespace (spire-server) enforces
-    # the "restricted" Pod Security Standard, which only permits seLinuxOptions.type unset,
-    # container_t, container_init_t or container_kvm_t -- spc_t is rejected at admission
-    # (ReplicaFailure, "violates PodSecurity restricted:latest"), so setting it here cannot
-    # deploy at all, worse than the original denial. Tried and reverted live (fleet11,
-    # 2026-12-08): needs either relaxing this namespace's PodSecurity (a real trade-off) or an
-    # upstream SPIFFE CSI driver change to label the per-pod socket mount so container_t can
-    # use it; neither is a one-line fix. Left broken under enforcing + this feature on; see
-    # docs/AL2027.md.
+    # above. Neither container_t nor container_init_t has that permission (confirmed live,
+    # both still denied); spc_t has it but is rejected at admission -- this Deployment's
+    # namespace (spire-server) enforces the "restricted" Pod Security Standard, which only
+    # permits seLinuxOptions.type unset, container_t, container_init_t or container_kvm_t.
+    # container_kvm_t is the one of those four with the needed var_run socket permission:
+    # confirmed live (fleet11, 2026-12-08) -- zero AVC denials, pod reaches 2/2 Running, and
+    # the Workload API dial succeeds (any remaining "no identity issued" is a SPIRE
+    # registration-entry matter, unrelated to SELinux).
+    securityContext:
+      seLinuxOptions:
+        type: container_kvm_t
