@@ -24978,7 +24978,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/tetragon
-    targetRevision: tetragon-1.8.0-0.1.4
+    targetRevision: tetragon-1.8.0-0.1.5
     helm:
       valuesObject:
         tetragon:
