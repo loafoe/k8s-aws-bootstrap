@@ -117,6 +117,15 @@ kube-prometheus-stack:
         memory: 24Mi
       limits:
         memory: 32Mi
+    # SELinux (nodeOs: al2027, selinuxMode: enforcing in k3s-on-ec2; a no-op where SELinux is
+    # permissive or disabled, AL2023's default): container_t denied `read` on hostPID's
+    # `/proc/1` (host PID 1) and on selinuxfs's own `enforce` file -- doesn't crash the pod
+    # (unlike tetragon/spire-agent, see charts/tetragon and charts/spire), just drops some
+    # host-level metrics silently. Same type as those two charts' fixes, for the same reason
+    # (container-selinux ships this denial as dontaudit; `semodule -DB` was needed to see it).
+    containerSecurityContext:
+      seLinuxOptions:
+        type: spc_t
     prometheus:
       monitor:
         relabelings:
