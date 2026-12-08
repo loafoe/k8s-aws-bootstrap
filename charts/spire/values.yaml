@@ -116,3 +116,13 @@ spire:
 
   spiffe-oidc-discovery-provider:
     enabled: false
+    # SELinux (nodeOs: al2027, selinuxMode: enforcing in k3s-on-ec2; a no-op where SELinux is
+    # permissive or disabled, AL2023's default, and where this feature is off, the default
+    # above): denied write on the CSI-mounted spire-agent.sock (container_var_run_t) dialing
+    # the Workload API -- readiness/liveness probes then fail (HTTP 500) and the container
+    # restart-loops. dontaudit-suppressed, same pattern as spire-agent's init containers
+    # above. Verified live on a throwaway al2027 cluster with the oidc discovery feature on
+    # (fleet11, 2026-12-08).
+    securityContext:
+      seLinuxOptions:
+        type: spc_t
