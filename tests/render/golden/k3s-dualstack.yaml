@@ -24018,11 +24018,31 @@ spec:
     path: charts/crossplane
     targetRevision: crossplane-v2.5.0-0.1.3
     helm:
-      valuesObject:
+      # Plain `values` (a raw string block), not `valuesObject` (a structured
+      # field on the Application CRD -- "ValuesObject takes precedence over
+      # Values, so use one or the other", confirmed live on this cluster's
+      # CRD): an explicit `cpu: null` written under `valuesObject` gets
+      # pruned to simply absent by the API server's own structural-schema
+      # null-pruning for that object-typed field the moment the Application
+      # CR is stored, before ArgoCD ever renders the chart with it -- same
+      # class of silent-null-loss as a wrapper chart's own bundled
+      # values.yaml (see centcom's 2026-12-09 CPU-limit incident write-up),
+      # just one layer further out. `values` is a plain string on the CRD,
+      # so there is no object schema to prune against: the null survives
+      # verbatim as text until ArgoCD's own Helm render parses it as a real
+      # install-time override, where an explicit null does suppress a
+      # conflicting chart default.
+      values: |
         crossplane:
           customLabels:
             
             owner: "team"
+          resourcesCrossplane:
+            limits:
+              cpu: null
+          resourcesRBACManager:
+            limits:
+              cpu: null
   destination:
     server: https://kubernetes.default.svc
     namespace: crossplane-system
