@@ -31,9 +31,30 @@ tetragon:
     # by the two agents whose whole job is loading BPF programs. Each line is one filter,
     # its fields ANDed; a line matching drops the event. This denylist applies to the JSON
     # export (file + the export-stdout sidecar) only, not to gRPC or metrics.
+    #
+    # 2026-12-09: added four more lines for the next-biggest export volume, identified from a
+    # Loki sample of dip-ce-k3s-eu's export-stdout lines (~49k/h fleet-wide, top 20 binaries
+    # ~38k/h): CloudNativePG's pg_isready readiness probe (~4.3k/h), the k3s kubelet's
+    # KUBE-KUBELET-CANARY iptables/ip6tables liveness check for its proxier rules (~4.4k/h,
+    # run on a timer), and amazon-ec2-net-utils' setup-policy-routes plus the rm/rmdir it
+    # execs to clean up stale routes (~4-5k/h, same refresh-policy-routes@<iface>.timer as the
+    # imds-access curl baseline above). All four are scoped to event_set
+    # [PROCESS_EXEC, PROCESS_EXIT] only, never PROCESS_KPROBE - so if any of these binaries
+    # ever trip node-credentials, privileges-raise, kernel-modules or imds-access, that
+    # kprobe-sourced event still exports; only the routine exec/exit lifecycle noise drops.
+    # The iptables/ip6tables line is further scoped by arguments_regex to just the canary
+    # chain name, not every iptables invocation, so a real rule change by anything else still
+    # exports. The rm/rmdir line is scoped by parent_binary_regex to children of
+    # setup-policy-routes specifically - this is a Go-side filter over the event's already-
+    # populated parent-process field, not the in-kernel matchParentBinaries selector broken by
+    # cilium/tetragon#5069 (see tracingpolicy-imds-access.yaml), so it isn't subject to that bug.
     exportDenyList: |-
       {"health_check":true}
       {"policy_names":["bpf-library-policy"],"binary_regex":["(^|/)cilium-agent$","(^|/)tetragon$"]}
+      {"event_set":["PROCESS_EXEC","PROCESS_EXIT"],"binary_regex":["(^|/)pg_isready$"]}
+      {"event_set":["PROCESS_EXEC","PROCESS_EXIT"],"binary_regex":["(^|/)ip6?tables$"],"arguments_regex":["KUBE-KUBELET-CANARY"]}
+      {"event_set":["PROCESS_EXEC","PROCESS_EXIT"],"binary_regex":["(^|/)setup-policy-routes$"]}
+      {"event_set":["PROCESS_EXEC","PROCESS_EXIT"],"binary_regex":["(^|/)(rm|rmdir)$"],"parent_binary_regex":["(^|/)setup-policy-routes$"]}
     exportFileCompress: true
 
     # Exposes namespace/pod/workload on every event; pod association via the k8s API.
