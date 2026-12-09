@@ -32,6 +32,10 @@ crossplane:
       cpu: 5m
       memory: 256Mi
     limits:
+      # cpu explicitly nulled - no CPU limit, ever (CFS throttling adds
+      # real request/reconcile latency; the upstream chart's own default
+      # cpu limit would otherwise survive the values merge).
+      cpu: null
       memory: 768Mi
 
   podSecurityContextCrossplane:
@@ -78,4 +82,5 @@ crossplane:
       cpu: 5m
       memory: 16Mi
     limits:
+      cpu: null
       memory: 48Mi

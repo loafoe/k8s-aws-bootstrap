@@ -424,8 +424,14 @@ cilium:
     # cilium-operator on dip-ce-k3s-eu runs at ~126-132Mi against its 160Mi
     # limit (~80-83%, matching the "High usage" alert). Raised for headroom;
     # CPU usage is negligible (<10m against 50m request), left unchanged.
+    # cpu limit explicitly nulled: without it, Helm's values merge leaves
+    # the upstream cilium chart's own default (500m) in place, and CPU
+    # limits cause CFS throttling (confirmed elsewhere on this cluster to
+    # add real request latency even when average usage looks fine) -
+    # never set one, on any workload.
     resources:
       limits:
+        cpu: null
         memory: 256Mi
       requests:
         cpu: 50m
@@ -481,8 +487,10 @@ cilium:
   # Steady ~240Mi, but start-up on a new node peaked at 415-510Mi (fleet11, 24h to
   # 2026-11-27) and OOMKilled the agents of a replaced master and a worker at 512Mi.
   # Keep in step with resources/kustomize/cilium-values*.yaml in k3s-on-ec2.
+  # cpu limit explicitly nulled - see the operator block above for why.
   resources:
     limits:
+      cpu: null
       memory: 640Mi
     requests:
       cpu: 100m

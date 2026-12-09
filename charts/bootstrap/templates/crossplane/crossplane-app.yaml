@@ -29,6 +29,20 @@ spec:
         crossplane:
           customLabels:
             {{- include "bootstrap.ownerLabels" . | nindent 12 }}
+          # No CPU limits, ever (CFS throttling adds real reconcile/request
+          # latency even when average usage looks fine - see centcom's
+          # 2026-12-09 incident). This must be set here, in the
+          # Application's own valuesObject (an install-time override), not
+          # in the wrapper chart's bundled values.yaml: Helm's
+          # dependency-default-fill merge (parent chart values <-> vendored
+          # subchart defaults) does not treat an explicit null as "delete",
+          # only an install-time override does.
+          resourcesCrossplane:
+            limits:
+              cpu: null
+          resourcesRBACManager:
+            limits:
+              cpu: null
   destination:
     server: https://kubernetes.default.svc
     namespace: crossplane-system
