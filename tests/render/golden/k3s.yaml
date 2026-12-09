@@ -24403,7 +24403,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/vertical-pod-autoscaler
-    targetRevision: vertical-pod-autoscaler-0.17.0-0.1.6
+    targetRevision: vertical-pod-autoscaler-0.18.0-0.1.7
     helm:
       valuesObject:
         vertical-pod-autoscaler:
