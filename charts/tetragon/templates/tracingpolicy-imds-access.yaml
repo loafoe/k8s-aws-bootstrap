@@ -45,6 +45,27 @@
 #      it for the reporter. No selector operator or syntax works around this - it needs an
 #      upstream fix. Revisit matchParentBinaries-based exclusion once a Tetragon release
 #      ships a working fix for #5069; until then this policy stays general + rate-limited.
+#
+# 2026-12-09: excluded amazon-ssm-agent's own binaries via matchBinaries (no
+# matchParentBinaries involved, so #5069 above does not apply). This policy was the largest
+# by hit count (~19k/24h): the Loki sample showed /usr/bin/ssm-agent-worker doing several
+# tcp_connects/sec to 169.254.169.254:80 - normal SSM agent behaviour (it polls IMDS for
+# instance identity and to refresh its own credentials), not an attack. matchBinaries filters
+# on the calling process's own binary (names_map), a mechanism Tetragon wires up for every
+# sensor type including kprobes - unlike matchParentBinaries it does not depend on
+# --parents-map-enabled. Exclusion selector stays ahead of the general Post selector (first
+# match wins).
+#
+# Binary list confirmed from live per-binary tetragon_policy_events_total{policy="imds-access"}
+# on dip-ce-k3s-eu right before this change (per node, since policy creation): amazon-ssm-agent
+# ~215-220, ssm-agent-worker ~1626-1632, ssm-document-worker ~523-534 - all three are part of
+# the amazon-ssm-agent RPM, not just the worker binary named in the original Loki sample.
+# /opt/aws/inspector/bin/inspectorssmplugin (AWS Inspector's SSM-delivered plugin, a different
+# binary/package) and /usr/bin/curl (amazon-ec2-net-utils, see above) are NOT in this list on
+# purpose - same rationale as the curl baseline: real but separate, low-volume enough to stay
+# visible. Confirm the drop via tetragon_policy_events_total{policy="imds-access"} after
+# rollout; anything from these three binaries that still shows up there means the exclusion
+# isn't matching and should be investigated live via `tetra getevents`, not assumed fixed.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -66,10 +87,25 @@ spec:
               values:
                 - "169.254.169.254"
                 - "fd00:ec2::254"
+          matchBinaries:
+            - operator: "In"
+              values:
+                - "/usr/bin/amazon-ssm-agent"
+                - "/usr/bin/ssm-agent-worker"
+                - "/usr/bin/ssm-document-worker"
+          matchActions:
+            - action: NoPost
+        - matchArgs:
+            - index: 0
+              operator: "DAddr"
+              values:
+                - "169.254.169.254"
+                - "fd00:ec2::254"
           matchActions:
             - action: Post
-              # One event per process per minute: the SSM agent and SDK credential refreshes
-              # (and setup-policy-routes) poll IMDS continuously, and the first connect is
-              # the signal.
+              # One event per process per minute: the SDK credential refreshes (and
+              # setup-policy-routes) poll IMDS continuously, and the first connect is the
+              # signal. The amazon-ssm-agent binaries are excluded above, not rate-limited
+              # here.
               rateLimit: "1m"
               rateLimitScope: "process"
