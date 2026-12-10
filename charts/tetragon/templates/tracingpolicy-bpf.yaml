@@ -1,7 +1,19 @@
-# Vendored verbatim from the Tetragon policy library:
+# Vendored from the Tetragon policy library:
 #   https://github.com/cilium/tetragon/blob/v1.8.0/examples/policylibrary/bpf.yaml
 # Report-only: every selector's action is Post (or the implicit default, Post); none
 # uses Sigkill, Signal or Override. Re-sync from upstream when the chart version moves.
+#
+# NOT verbatim: the upstream security_mmap_file kprobe (both on v1.8.0 and still on
+# main as of 2026-12-10) types args index 1/2 (prot/flags) as "uint32", but the real
+# kernel signature is `security_mmap_file(struct file *, unsigned long, unsigned long)`
+# - confirmed live against this cluster's own /sys/kernel/btf/vmlinux via bpftool,
+# type_id 1 = INT 'long unsigned int' size=8. Tetragon's BTF-based pre-validation
+# catches the 4-byte/8-byte mismatch at every policy load ("kprobe spec
+# pre-validation issued a warning ... type (long unsigned int) of argument 1 does
+# not match spec type (uint32)") - non-fatal, but on every tetragon pod, every
+# reload. Fixed here by using "ulong" (confirmed valid against this chart's own
+# TracingPolicy CRD enum) for both args. Re-check upstream on the next re-sync;
+# carry this fix forward if it's still unfixed there.
 #
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
@@ -70,9 +82,9 @@ spec:
     - index: 0
       type: "file" # (struct file *) used for getting the path
     - index: 1
-      type: "uint32" # the prot flags PROT_READ(0x01), PROT_WRITE(0x02), PROT_EXEC(0x04)
+      type: "ulong" # the prot flags PROT_READ(0x01), PROT_WRITE(0x02), PROT_EXEC(0x04) - unsigned long, not uint32
     - index: 2
-      type: "uint32" # the mmap flags (i.e. MAP_SHARED, ...)
+      type: "ulong" # the mmap flags (i.e. MAP_SHARED, ...) - unsigned long, not uint32
     returnArg:
       index: 0
       type: "int"
