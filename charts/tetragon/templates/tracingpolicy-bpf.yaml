@@ -11,9 +11,14 @@
 # catches the 4-byte/8-byte mismatch at every policy load ("kprobe spec
 # pre-validation issued a warning ... type (long unsigned int) of argument 1 does
 # not match spec type (uint32)") - non-fatal, but on every tetragon pod, every
-# reload. Fixed here by using "ulong" (confirmed valid against this chart's own
-# TracingPolicy CRD enum) for both args. Re-check upstream on the next re-sync;
-# carry this fix forward if it's still unfixed there.
+# reload. Fixed here by using "uint64" for both args - verified against
+# pkg/btf/validation.go's typesCompatible(): it has no "ulong" case at all (that
+# string is only a CRD-schema-valid no-op, not a recognized BTF-compatible spec
+# type - a first attempt at this fix used "ulong" and the warning persisted,
+# just renamed), while "uint64" explicitly matches kernel "u64"/"void *"/
+# "unsigned long" after canonicalKernelType() maps BTF's "long unsigned int" to
+# "unsigned long". Re-check upstream on the next re-sync; carry this fix
+# forward if it's still unfixed there.
 #
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
@@ -82,9 +87,9 @@ spec:
     - index: 0
       type: "file" # (struct file *) used for getting the path
     - index: 1
-      type: "ulong" # the prot flags PROT_READ(0x01), PROT_WRITE(0x02), PROT_EXEC(0x04) - unsigned long, not uint32
+      type: "uint64" # the prot flags PROT_READ(0x01), PROT_WRITE(0x02), PROT_EXEC(0x04) - unsigned long, not uint32
     - index: 2
-      type: "ulong" # the mmap flags (i.e. MAP_SHARED, ...) - unsigned long, not uint32
+      type: "uint64" # the mmap flags (i.e. MAP_SHARED, ...) - unsigned long, not uint32
     returnArg:
       index: 0
       type: "int"
