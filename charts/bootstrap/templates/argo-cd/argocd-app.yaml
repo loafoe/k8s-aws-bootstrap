@@ -30,6 +30,21 @@ spec:
             cm:
               ui.bannercontent: "Account ID: {{ .Values.environmentConfig.bootstrap.awsAccountId }} | Region: {{ .Values.environmentConfig.bootstrap.awsRegion }} | Cluster: {{ .Values.environmentConfig.bootstrap.clusterName }}"
               ui.bannerpermanent: "true"
+              {{- with .Values.argocd.sso }}{{ if .enabled }}
+              # OIDC next to the local admin login (argocd.sso): a public client, PKCE
+              # instead of a secret, redirect URI https://argocd.<clusterFqdn>/auth/callback
+              oidc.config: |
+                name: SSO
+                issuer: {{ .issuerUrl | quote }}
+                clientID: {{ .clientId | quote }}
+                enablePKCEAuthentication: true
+            rbac:
+              # The groups claim (scopes: [groups], the chart default) of argocd.sso.adminGroups
+              policy.csv: |
+                {{- range .adminGroups }}
+                g, {{ . }}, role:admin
+                {{- end }}
+              {{- end }}{{ end }}
           # The argo-cd chart defaults redis (and redis-ha/haproxy) to
           # ecr-public.aws.com/docker/library/redis. That host resolves and serves, but it
           # is not the documented public-ECR hostname -- public.ecr.aws is -- and, more

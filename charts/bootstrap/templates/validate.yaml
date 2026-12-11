@@ -5,3 +5,4 @@
 {{- include "bootstrap.validateK3sValues" . -}}
 {{- end }}
 {{- include "bootstrap.validateCertificateValues" . -}}
+{{- include "bootstrap.validateArgocdSsoValues" . -}}
