@@ -12,7 +12,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/argocd
-    targetRevision: argocd-10.20.9-0.1.26
+    targetRevision: argocd-10.20.9-0.1.27
     helm:
       valuesObject:
         argo-cd:
