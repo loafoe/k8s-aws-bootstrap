@@ -20,6 +20,9 @@ spec:
   issuerRef:
     name: {{ include "bootstrap.publicIssuer" . }}
     kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 384
   dnsNames:
     - "*.{{ .Values.environmentConfig.bootstrap.clusterFqdn }}"
     - "{{ .Values.environmentConfig.bootstrap.clusterFqdn }}"
@@ -39,6 +42,9 @@ spec:
   issuerRef:
     name: {{ include "bootstrap.publicIssuer" $ }}
     kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 384
   dnsNames:
     - "*.{{ $fqdn }}"
     - "{{ $fqdn }}"

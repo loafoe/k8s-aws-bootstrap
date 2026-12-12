@@ -24508,6 +24508,17 @@ spec:
             amiRefreshInterval: 10m
             subnetRefreshInterval: 10m
             securityGroupRefreshInterval: 10m
+            # Ignore, not upstream's Respect: Karpenter sizes new nodes from requests and hard
+            # constraints only; kube-scheduler still honours the preferences (preferred
+            # affinities, ScheduleAnyway spreads) on the nodes that exist. Respect treats them
+            # as hard and relaxes one only when a pod cannot schedule at all, which never happens
+            # when Karpenter may add a node: the crossplane-providers chart's ScheduleAnyway
+            # hostname spread (one selector over all providers) made a drift replace fleet00's
+            # one default worker with five .large nodes, one provider each at 20-28% CPU, and
+            # consolidation then refused to pack them ("Can't remove without creating 4
+            # candidates"), 2026-12-11. Anything that needs separation must say so with a
+            # required anti-affinity or a DoNotSchedule spread.
+            preferencePolicy: Ignore
           serviceAccount:
             annotations:
               eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/acme-k3s-karpenter-role
@@ -24825,7 +24836,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/spire
-    targetRevision: spire-0.31.1-0.1.11
+    targetRevision: spire-0.31.1-0.1.12
     helm:
       valuesObject:
         spire:
@@ -25071,6 +25082,9 @@ spec:
   issuerRef:
     name: letsencrypt-prod
     kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 384
   dnsNames:
     - "*.acme-k3s.example.com"
     - "acme-k3s.example.com"
@@ -25094,6 +25108,8 @@ spec:
     - spiffe.acme-k3s.example.com
   privateKey:
     rotationPolicy: Always
+    algorithm: ECDSA
+    size: 384
 
 ---
 # Source: bootstrap/templates/cert-manager/letsencrypt-cert-issuer.yaml
@@ -25758,6 +25774,12 @@ spec:
           from: All
       tls:
         mode: Terminate
+        # Hybrid post-quantum key exchange. X25519MLKEM768 first (preferred), X25519
+        # as a classical fallback for clients that don't yet support the hybrid group.
+        # cilium-envoy's EcdhCurves passes this straight to BoringSSL; the deployed
+        # build (v1.39.6, per charts/cilium) recognizes X25519MLKEM768.
+        options:
+          cilium.io/tls-ecdh-curves: X25519MLKEM768,X25519
         certificateRefs:
           - kind: Secret
             name: acme-k3s-wildcard-tls

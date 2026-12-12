@@ -47,6 +47,17 @@ spec:
             amiRefreshInterval: 10m
             subnetRefreshInterval: 10m
             securityGroupRefreshInterval: 10m
+            # Ignore, not upstream's Respect: Karpenter sizes new nodes from requests and hard
+            # constraints only; kube-scheduler still honours the preferences (preferred
+            # affinities, ScheduleAnyway spreads) on the nodes that exist. Respect treats them
+            # as hard and relaxes one only when a pod cannot schedule at all, which never happens
+            # when Karpenter may add a node: the crossplane-providers chart's ScheduleAnyway
+            # hostname spread (one selector over all providers) made a drift replace fleet00's
+            # one default worker with five .large nodes, one provider each at 20-28% CPU, and
+            # consolidation then refused to pack them ("Can't remove without creating 4
+            # candidates"), 2026-12-11. Anything that needs separation must say so with a
+            # required anti-affinity or a DoNotSchedule spread.
+            preferencePolicy: Ignore
           serviceAccount:
             annotations:
               eks.amazonaws.com/role-arn: {{ .Values.environmentConfig.bootstrap.karpenterRoleArn }}

@@ -8,6 +8,10 @@ A Helm chart for bootstrapping Kubernetes clusters with AWS infrastructure compo
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| argocd.sso.adminGroups | list | `[]` | Groups (values of the ID token's `groups` claim) that get Argo CD's `role:admin`; required when enabled |
+| argocd.sso.clientId | string | `""` | OIDC client ID, registered as a public client (PKCE, no secret) with redirect URI `https://argocd.<clusterFqdn>/auth/callback`; required when enabled |
+| argocd.sso.enabled | bool | `false` | OIDC login next to the local admin login (k3s-on-ec2's `argocdSso`) |
+| argocd.sso.issuerUrl | string | `""` | OIDC issuer URL (https); required when enabled |
 | environmentConfig.bootstrap.additionalClusterFqdns | list | `[]` |  |
 | environmentConfig.bootstrap.awsAccountId | string | `""` |  |
 | environmentConfig.bootstrap.awsActivemqSecurityGroups | string | `""` |  |

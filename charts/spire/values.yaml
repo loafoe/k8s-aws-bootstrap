@@ -9,6 +9,11 @@ spire:
     enabled: true
     replicaCount: 1
 
+    # EC P-384 for both the server CA and JWT signing keys, to meet the
+    # ECDSA P-384 minimum (upstream default is caKeyType: rsa-2048).
+    caKeyType: ec-p384
+    jwtKeyType: ec-p384
+
     resources:
       requests:
         cpu: 100m

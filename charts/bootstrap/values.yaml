@@ -90,6 +90,19 @@ features:
     # renovate: datasource=docker depName=alpine/k8s
     image: alpine/k8s:1.37.3
 
+# Argo CD itself (templates/argo-cd/argocd-app.yaml)
+argocd:
+  # OIDC login next to the local admin login, off unless enabled (k3s-on-ec2's argocdSso).
+  # argocd-server runs the authorization code flow with PKCE as a public client, so there is
+  # no client secret: register the client as public, with redirect URI
+  # https://argocd.<clusterFqdn>/auth/callback. Members of adminGroups (values of the ID
+  # token's groups claim) get role:admin; everyone else who logs in gets no role.
+  sso:
+    enabled: false
+    issuerUrl: ""
+    clientId: ""
+    adminGroups: []
+
 environmentConfig:
   # Top-level config
   sharedServicesAccountId: ""

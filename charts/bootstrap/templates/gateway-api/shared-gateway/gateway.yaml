@@ -49,6 +49,12 @@ spec:
           from: All
       tls:
         mode: Terminate
+        # Hybrid post-quantum key exchange. X25519MLKEM768 first (preferred), X25519
+        # as a classical fallback for clients that don't yet support the hybrid group.
+        # cilium-envoy's EcdhCurves passes this straight to BoringSSL; the deployed
+        # build (v1.39.6, per charts/cilium) recognizes X25519MLKEM768.
+        options:
+          cilium.io/tls-ecdh-curves: X25519MLKEM768,X25519
         certificateRefs:
           - kind: Secret
             name: {{ .Values.environmentConfig.bootstrap.resourcePrefix }}-wildcard-tls
@@ -63,6 +69,8 @@ spec:
           from: All
       tls:
         mode: Terminate
+        options:
+          cilium.io/tls-ecdh-curves: X25519MLKEM768,X25519
         certificateRefs:
           - kind: Secret
             name: {{ $.Values.environmentConfig.bootstrap.resourcePrefix }}-wildcard-{{ $i }}-tls

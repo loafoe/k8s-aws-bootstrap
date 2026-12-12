@@ -127,6 +127,27 @@ publicIssuer is the ClusterIssuer the Certificates reference.
 {{- end -}}
 {{- end -}}
 
+{{- define "bootstrap.validateArgocdSsoValues" -}}
+{{- $sso := .Values.argocd.sso -}}
+{{- if $sso.enabled -}}
+  {{- if not (regexMatch "^https://[^\\s?#]+$" ($sso.issuerUrl | default "")) -}}
+    {{- fail (printf "argocd.sso.issuerUrl must be an https URL without query or fragment when argocd.sso is enabled, got %q" ($sso.issuerUrl | default "")) -}}
+  {{- end -}}
+  {{- if not $sso.clientId -}}
+    {{- fail "argocd.sso.clientId is required when argocd.sso is enabled" -}}
+  {{- end -}}
+  {{- if not $sso.adminGroups -}}
+    {{- fail "argocd.sso.adminGroups is required when argocd.sso is enabled: without it no SSO user gets a role" -}}
+  {{- end -}}
+  {{- range $sso.adminGroups -}}
+    {{- /* each group becomes a policy.csv line as it is: no field separator, quote or line break */ -}}
+    {{- if or (not .) (regexMatch "[,\"\\r\\n]" .) (ne (trim .) .) -}}
+      {{- fail (printf "argocd.sso.adminGroups entries must be non-empty, without commas, quotes, line breaks or surrounding spaces, got %q" .) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "bootstrap.validateK3sValues" -}}
 {{- $requiredValues := list
   (dict "path" "environmentConfig.bootstrap.k3sTokenParameterName" "value" .Values.environmentConfig.bootstrap.k3sTokenParameterName)

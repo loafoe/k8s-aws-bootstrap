@@ -16,4 +16,6 @@ spec:
     - spiffe.{{ .Values.environmentConfig.bootstrap.clusterFqdn }}
   privateKey:
     rotationPolicy: Always
+    algorithm: ECDSA
+    size: 384
 {{- end }}
