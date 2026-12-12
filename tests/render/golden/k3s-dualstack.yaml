@@ -25088,6 +25088,9 @@ spec:
   issuerRef:
     name: letsencrypt-prod
     kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 384
   dnsNames:
     - "*.acme-k3s.example.com"
     - "acme-k3s.example.com"
@@ -25108,6 +25111,9 @@ spec:
   issuerRef:
     name: letsencrypt-prod
     kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 384
   dnsNames:
     - "*.a.example.com"
     - "a.example.com"
@@ -25131,6 +25137,8 @@ spec:
     - spiffe.acme-k3s.example.com
   privateKey:
     rotationPolicy: Always
+    algorithm: ECDSA
+    size: 384
 
 ---
 # Source: bootstrap/templates/cert-manager/letsencrypt-cert-issuer.yaml
