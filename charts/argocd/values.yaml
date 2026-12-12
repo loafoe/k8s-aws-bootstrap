@@ -272,7 +272,6 @@ argo-cd:
     # Resource configuration
     resources:
       limits:
-        cpu: null
         memory: 128Mi
       requests:
         cpu: 5m
@@ -323,7 +322,6 @@ argo-cd:
 
     resources:
       limits:
-        cpu: null
         memory: 512Mi
       requests:
         cpu: 5m
@@ -382,7 +380,6 @@ argo-cd:
 
     resources:
       limits:
-        cpu: null
         memory: 3Gi
       requests:
         cpu: 100m
@@ -429,7 +426,6 @@ argo-cd:
 
     resources:
       limits:
-        cpu: null
         memory: 64Mi
       requests:
         cpu: 5m
@@ -472,7 +468,6 @@ argo-cd:
         operator: Exists
     resources:
       limits:
-        cpu: null
         memory: 64Mi
       requests:
         cpu: 20m
@@ -495,7 +490,6 @@ argo-cd:
         operator: Exists
     resources:
       limits:
-        cpu: null
         memory: 64Mi
       requests:
         cpu: 20m
