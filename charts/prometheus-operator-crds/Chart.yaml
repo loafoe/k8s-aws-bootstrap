@@ -1,6 +1,6 @@
 apiVersion: v2
 name: prometheus-operator-crds
-version: 0.1.0
+version: 0.1.1
 description: Thin wrapper for the Prometheus Operator CRDs, installed before every consumer
 # A wrapper (dependency vendored under charts/) like every other add-on here, so the bootstrap
 # keeps one git source: the tenant's only chart registry stays ghcr.io/loafoe/helm-charts and the
