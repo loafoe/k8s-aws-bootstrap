@@ -7,6 +7,6 @@ description: Thin wrapper for the Prometheus Operator CRDs, installed before eve
 # boot path does not gain prometheus-community.github.io as a runtime dependency.
 dependencies:
   - name: prometheus-operator-crds
-    # renovate: datasource=helm registryUrl=https://prometheus-community.github.io/helm-charts depName=prometheus-operator-crds
+    # renovate: datasource=docker depName=ghcr.io/prometheus-community/charts/prometheus-operator-crds
     version: "33.0.2"
-    repository: "https://prometheus-community.github.io/helm-charts"
+    repository: "oci://ghcr.io/prometheus-community/charts"

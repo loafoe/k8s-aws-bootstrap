@@ -1,6 +1,6 @@
 dependencies:
 - name: tetragon
-  repository: https://helm.cilium.io/
+  repository: oci://quay.io/cilium/charts
   version: 1.8.0
-digest: sha256:6309bc932a115b832b9eb6afe9e593f529d5a8d46c0ed3b70a89d25763bb6c78
-generated: "2026-11-26T20:10:55.989211+01:00"
+digest: sha256:fe9c073bb70555a2bb9f455db686b74311dc5ad53ac7d3e9208115c84c2e8105
+generated: "2026-12-13T11:34:23.417203+01:00"

@@ -1,6 +1,6 @@
 dependencies:
 - name: kyverno
-  repository: https://kyverno.github.io/kyverno
+  repository: oci://ghcr.io/kyverno/charts
   version: 3.10.0
-digest: sha256:a358f3e3f7626c2f79f27a89728337532cb00d9092c64bbfd077f02bda7bd488
-generated: "2026-11-11T19:25:43.103309095Z"
+digest: sha256:8423c2dcc97738484f6843d8971f73dee408035891e813630762ccd18e0fac73
+generated: "2026-12-13T11:34:07.417593+01:00"

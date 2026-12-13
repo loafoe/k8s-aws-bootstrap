@@ -4,6 +4,6 @@ version: 0.1.11
 description: Thin wrapper for Tetragon (eBPF runtime security observability), with report-only TracingPolicies
 dependencies:
   - name: tetragon
-    # renovate: datasource=helm registryUrl=https://helm.cilium.io depName=tetragon
+    # renovate: datasource=docker depName=quay.io/cilium/charts/tetragon
     version: "1.8.0"
-    repository: "https://helm.cilium.io/"
+    repository: "oci://quay.io/cilium/charts"

@@ -4,6 +4,6 @@ version: 0.1.2
 description: Thin wrapper for cert-manager
 dependencies:
   - name: cert-manager
-    # renovate: datasource=github-releases depName=cert-manager/cert-manager
+    # renovate: datasource=docker depName=quay.io/jetstack/charts/cert-manager
     version: "v1.21.3"
-    repository: "https://charts.jetstack.io"
+    repository: "oci://quay.io/jetstack/charts"

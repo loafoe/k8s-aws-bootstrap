@@ -42,7 +42,7 @@ module.exports = {
       // arm64 nodes cannot pull the operator. 92.x is the last chart line on
       // v0.94.2, which is multi-arch; allow 93+ again once this is fixed:
       // https://github.com/prometheus-operator/prometheus-operator/issues/8953
-      matchDepNames: ["kube-prometheus-stack"],
+      matchDepNames: ["ghcr.io/prometheus-community/charts/kube-prometheus-stack"],
       allowedVersions: "< 93.0.0",
     },
   ],

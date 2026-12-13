@@ -4,6 +4,6 @@ version: 0.1.8
 description: Thin wrapper for AWS EBS CSI Driver
 dependencies:
   - name: aws-ebs-csi-driver
-    # renovate: datasource=helm registryUrl=https://kubernetes-sigs.github.io/aws-ebs-csi-driver depName=aws-ebs-csi-driver
+    # renovate: datasource=docker depName=public.ecr.aws/ebs-csi-driver/charts/aws-ebs-csi-driver
     version: "2.69.0"
-    repository: "https://kubernetes-sigs.github.io/aws-ebs-csi-driver/"
+    repository: "oci://public.ecr.aws/ebs-csi-driver/charts"

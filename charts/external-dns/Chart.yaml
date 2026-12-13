@@ -4,6 +4,6 @@ version: 0.1.2
 description: Thin wrapper for External DNS
 dependencies:
   - name: external-dns
-    # renovate: datasource=helm registryUrl=https://kubernetes-sigs.github.io/external-dns depName=external-dns
+    # renovate: datasource=docker depName=registry.k8s.io/external-dns/charts/external-dns
     version: "1.24.0"
-    repository: "https://kubernetes-sigs.github.io/external-dns/"
+    repository: "oci://registry.k8s.io/external-dns/charts"

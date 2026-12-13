@@ -1,6 +1,6 @@
 dependencies:
 - name: policy-reporter
-  repository: https://kyverno.github.io/policy-reporter
+  repository: oci://ghcr.io/kyverno/charts
   version: 3.11.2
-digest: sha256:b3687df3b21b571a3a32fee46da72744e69ded7a7d326418d320b684c012f2a1
-generated: "2026-10-27T16:08:35.13547+01:00"
+digest: sha256:3de72265f77c3428822e0876fa429dc47d8c8dabd50e9fb374709f2b7c891ef1
+generated: "2026-12-13T11:34:12.788363+01:00"
