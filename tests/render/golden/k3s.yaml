@@ -23821,7 +23821,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/cilium
-    targetRevision: cilium-1.20.5-0.1.8
+    targetRevision: cilium-1.20.5-0.1.9
     helm:
       valuesObject:
         cilium:
