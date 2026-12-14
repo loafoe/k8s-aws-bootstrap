@@ -1,9 +1,9 @@
 apiVersion: v2
 name: aws-ebs-csi-driver
-version: 0.1.9
+version: 0.1.10
 description: Thin wrapper for AWS EBS CSI Driver
 dependencies:
   - name: aws-ebs-csi-driver
     # renovate: datasource=docker depName=public.ecr.aws/ebs-csi-driver/charts/aws-ebs-csi-driver
-    version: "2.69.0"
+    version: "2.70.0"
     repository: "oci://public.ecr.aws/ebs-csi-driver/charts"

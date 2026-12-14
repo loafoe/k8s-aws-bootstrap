@@ -1,6 +1,6 @@
 dependencies:
 - name: aws-ebs-csi-driver
   repository: oci://public.ecr.aws/ebs-csi-driver/charts
-  version: 2.69.0
-digest: sha256:cc1abeb20c3972fedf09b2f4362847bf094ef6eeddaadbbf92a5fbd035f9b5c0
-generated: "2026-12-13T11:34:37.384472+01:00"
+  version: 2.70.0
+digest: sha256:e7f24f2bafd277233eccd455796afd10d92d260e34c8db879abb1591d80df67e
+generated: "2026-12-14T00:34:18.138661373Z"
