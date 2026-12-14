@@ -49,4 +49,29 @@ spec:
     - "*.{{ $fqdn }}"
     - "{{ $fqdn }}"
 {{- end }}
+{{- range $i, $fqdn := .Values.environmentConfig.bootstrap.sharedClusterFqdns }}
+---
+# A zone other clusters serve too (sharedClusterFqdns): each cluster has its own certificate for
+# it, ordered through the same DNS-01 solver in the shared zone.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $.Values.environmentConfig.bootstrap.resourcePrefix }}-wildcard-shared-{{ $i }}
+  namespace: kube-system
+  annotations:
+    # The primary wildcard's wave, for its reason
+    argocd.argoproj.io/sync-wave: "12"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  secretName: {{ $.Values.environmentConfig.bootstrap.resourcePrefix }}-wildcard-shared-{{ $i }}-tls
+  issuerRef:
+    name: {{ include "bootstrap.publicIssuer" $ }}
+    kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+  dnsNames:
+    - "*.{{ $fqdn }}"
+    - "{{ $fqdn }}"
+{{- end }}
 {{- end }}

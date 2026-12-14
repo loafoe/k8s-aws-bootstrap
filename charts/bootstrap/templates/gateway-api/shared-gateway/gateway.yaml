@@ -76,6 +76,26 @@ spec:
             name: {{ $.Values.environmentConfig.bootstrap.resourcePrefix }}-wildcard-{{ $i }}-tls
             namespace: kube-system
     {{- end }}
+    {{- /* sharedClusterFqdns: zones other clusters serve too (k3s-on-ec2 sets the key only
+    when there are any). Named apart from the additional zones' listeners, so adding one
+    leaves those as they are. */}}
+    {{- range $i, $fqdn := .Values.environmentConfig.bootstrap.sharedClusterFqdns }}
+    - name: https-shared-{{ $i }}
+      protocol: HTTPS
+      port: 443
+      hostname: "*.{{ $fqdn }}"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        options:
+          cilium.io/tls-ecdh-curves: X25519MLKEM768,X25519
+        certificateRefs:
+          - kind: Secret
+            name: {{ $.Values.environmentConfig.bootstrap.resourcePrefix }}-wildcard-shared-{{ $i }}-tls
+            namespace: kube-system
+    {{- end }}
     - name: tls-passthrough
       protocol: TLS
       port: 8443
@@ -87,6 +107,17 @@ spec:
         mode: Passthrough
     {{- range $i, $fqdn := .Values.environmentConfig.bootstrap.additionalClusterFqdns }}
     - name: tls-passthrough-{{ $i }}
+      protocol: TLS
+      port: 8443
+      hostname: "*.{{ $fqdn }}"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Passthrough
+    {{- end }}
+    {{- range $i, $fqdn := .Values.environmentConfig.bootstrap.sharedClusterFqdns }}
+    - name: tls-passthrough-shared-{{ $i }}
       protocol: TLS
       port: 8443
       hostname: "*.{{ $fqdn }}"

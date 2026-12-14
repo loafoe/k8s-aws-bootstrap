@@ -55,3 +55,65 @@ spec:
         factor: 2
         maxDuration: 3m
   revisionHistoryLimit: 3
+{{- with .Values.environmentConfig.bootstrap.sharedClusterFqdns }}
+---
+# sharedClusterFqdns (k3s-on-ec2's docs/MULTI_CLUSTER_TRAFFIC.md): zones several clusters serve
+# at once. This second external-dns owns the cluster's records there under the cluster's name,
+# so with policy sync no cluster deletes another's, and weighted record sets of one name
+# (external-dns.kubernetes.io/set-identifier) sit side by side. The first one keeps the owner
+# its records have always had ("default"), so a cluster without shared zones changes nothing.
+# Same chart and revision as above: scripts/bump-app-tag.sh rewrites every targetRevision in
+# this file, which is why it lives here and not in a file of its own.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-dns-shared
+  namespace: argocd
+  annotations:
+    # The first external-dns's wave, for its reason
+    argocd.argoproj.io/sync-wave: "8"
+    argocd.argoproj.io/manifest-generate-paths: /charts/external-dns
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: {{ $.Values.project }}
+  source:
+    repoURL: https://github.com/loafoe/k8s-aws-bootstrap
+    path: charts/external-dns
+    targetRevision: external-dns-1.24.0-0.1.3
+    helm:
+      valuesObject:
+        external-dns:
+          txtOwnerId: {{ $.Values.environmentConfig.bootstrap.clusterName | quote }}
+          commonLabels:
+            {{- include "bootstrap.ownerLabels" $ | nindent 12 }}
+          podLabels:
+            {{- include "bootstrap.ownerLabels" $ | nindent 12 }}
+          # The first external-dns's service account, and so its IRSA role (Route53 changes
+          # on hostedzone/*): k3s-on-ec2 trusts that one service account only
+          serviceAccount:
+            create: false
+            name: external-dns
+          domainFilters:
+            {{- range . }}
+            - {{ . }}
+            {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: external-dns
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - HealthCheckTimeout=10m
+    retry:
+      limit: -1
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+  revisionHistoryLimit: 3
+{{- end }}
