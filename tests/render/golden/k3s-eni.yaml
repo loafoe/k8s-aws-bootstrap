@@ -23834,9 +23834,19 @@ spec:
           # master boots with (docs/CILIUM_ENI_IPAM.md there).
           ipam:
             mode: eni
+          # Its ENIs carry the cluster tag and are deleted with their instance; the GC tags name
+          # the cluster, so two clusters in one account never collect each other's unattached
+          # ENIs (Cilium's default cluster name is "default" everywhere).
           eni:
             enabled: true
             awsEnablePrefixDelegation: true
+            nodeSpec:
+              deleteOnTermination: true
+            eniTags:
+              kubernetes.io/cluster/acme-k3s-cluster: owned
+            gcTags:
+              io.cilium/cilium-managed: "true"
+              io.cilium/cluster-name: "acme-k3s-cluster"
           routingMode: native
           ipv4NativeRoutingCIDR: "10.0.0.0/16"
 
