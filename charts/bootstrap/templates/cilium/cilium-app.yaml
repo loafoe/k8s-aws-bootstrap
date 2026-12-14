@@ -26,7 +26,10 @@ spec:
             mode: eni
           # Its ENIs carry the cluster tag and are deleted with their instance; the GC tags name
           # the cluster, so two clusters in one account never collect each other's unattached
-          # ENIs (Cilium's default cluster name is "default" everywhere).
+          # ENIs (Cilium's default cluster name is "default" everywhere). The operator sees only
+          # the cluster's own subnets (subnetTagsFilter): a node whose subnet runs out would
+          # otherwise get its next ENI in the VPC's subnet with the most room in its AZ, another
+          # cluster's in a shared VPC (k3s-on-ec2's vpcId).
           eni:
             enabled: true
             awsEnablePrefixDelegation: true
@@ -37,6 +40,8 @@ spec:
             gcTags:
               io.cilium/cilium-managed: "true"
               io.cilium/cluster-name: "{{ .Values.environmentConfig.bootstrap.clusterName }}"
+            subnetTagsFilter:
+              - kubernetes.io/cluster/{{ .Values.environmentConfig.bootstrap.clusterName }}=shared
           routingMode: native
           ipv4NativeRoutingCIDR: "{{ .Values.environmentConfig.bootstrap.vpcCidr }}"
           {{- else }}
