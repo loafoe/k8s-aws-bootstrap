@@ -18,6 +18,18 @@ spec:
           commonLabels:
             {{- include "bootstrap.ownerLabels" . | nindent 12 }}
           # IPAM Configuration
+          {{- if include "bootstrap.isEni" . }}
+          # podNetworkMode eni: pods take /28 prefixes of their node's subnet, routed natively over
+          # the VPC. Same as k3s-on-ec2's resources/kustomize/cilium-values-eni.yaml, which the
+          # master boots with (docs/CILIUM_ENI_IPAM.md there).
+          ipam:
+            mode: eni
+          eni:
+            enabled: true
+            awsEnablePrefixDelegation: true
+          routingMode: native
+          ipv4NativeRoutingCIDR: "{{ .Values.environmentConfig.bootstrap.vpcCidr }}"
+          {{- else }}
           ipam:
             {{- if .Values.environmentConfig.bootstrap.enableDualStack }}
             mode: cluster-pool
@@ -34,6 +46,7 @@ spec:
               clusterPoolIPv4PodCIDRList:
                 - "{{ .Values.environmentConfig.bootstrap.ipv4ClusterCIDR }}"
             {{- end }}
+          {{- end }}
 
           # API Server Configuration
           k8sServiceHost: "{{ .Values.environmentConfig.bootstrap.clusterHost }}"
@@ -71,6 +84,31 @@ spec:
           # master boots with.
           operator:
             replicas: 1
+            {{- if include "bootstrap.isEni" . }}
+            # eni: the operator manages the ENIs with its own IRSA role. The token is projected
+            # here rather than by the pod identity webhook, which cannot run before the CNI does.
+            extraEnv:
+              - name: AWS_ROLE_ARN
+                value: "{{ .Values.environmentConfig.bootstrap.ciliumOperatorRoleArn }}"
+              - name: AWS_WEB_IDENTITY_TOKEN_FILE
+                value: /var/run/secrets/eks.amazonaws.com/serviceaccount/token
+              - name: AWS_REGION
+                value: "{{ .Values.environmentConfig.bootstrap.awsRegion }}"
+              - name: AWS_STS_REGIONAL_ENDPOINTS
+                value: regional
+            extraVolumes:
+              - name: aws-iam-token
+                projected:
+                  sources:
+                    - serviceAccountToken:
+                        audience: sts.amazonaws.com
+                        expirationSeconds: 86400
+                        path: token
+            extraVolumeMounts:
+              - name: aws-iam-token
+                mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount
+                readOnly: true
+            {{- end }}
 
           # The cilium chart's validate.yaml hard-fails the helm render when any
           # ServiceMonitor is enabled and .Capabilities.APIVersions lacks

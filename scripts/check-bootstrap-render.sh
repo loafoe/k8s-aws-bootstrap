@@ -107,4 +107,33 @@ for ((i = 0; i < ${#refusals[@]}; i += 2)); do
         echo "✓ argocd.sso with $set_arg refused"
     fi
 done
+# podNetworkMode (k3s-on-ec2's podNetworkMode): overlay is every fixture but k3s-eni.yaml; eni
+# needs its VPC CIDR and operator role, and is refused with dual-stack or an unknown mode
+eni=tests/render/values/k3s-eni.yaml
+pod_network_refusals=( # values file, --set value, then the error it must fail with
+    "$eni" environmentConfig.bootstrap.podNetworkMode=vpc-cni "podNetworkMode must be overlay or eni"
+    "$eni" environmentConfig.bootstrap.enableDualStack=true "does not support enableDualStack"
+    "$eni" environmentConfig.bootstrap.vpcCidr= "vpcCidr is required with podNetworkMode=eni"
+    "$eni" environmentConfig.bootstrap.ciliumOperatorRoleArn= "ciliumOperatorRoleArn is required with podNetworkMode=eni"
+)
+for ((i = 0; i < ${#pod_network_refusals[@]}; i += 3)); do
+    file="${pod_network_refusals[i]}" set_arg="${pod_network_refusals[i + 1]}" want="${pod_network_refusals[i + 2]}"
+    if out="$(render "$file" --set "$set_arg" 2>&1 >/dev/null)"; then
+        echo "✗ podNetworkMode with $set_arg rendered; it should be refused." >&2
+        status=1
+    elif ! grep -qF "$want" <<<"$out"; then
+        echo "✗ podNetworkMode with $set_arg failed, but not with '$want': $out" >&2
+        status=1
+    else
+        echo "✓ podNetworkMode with $set_arg refused"
+    fi
+done
+# (k3s-on-ec2 never sets overlay; spelled out, it only adds the key to the EnvironmentConfig)
+cilium_app=(--show-only templates/cilium/cilium-app.yaml)
+if cmp -s <(render "$values" "${cilium_app[@]}") <(render "$values" "${cilium_app[@]}" --set environmentConfig.bootstrap.podNetworkMode=overlay); then
+    echo "✓ $(basename "$values") Cilium the same with podNetworkMode=overlay"
+else
+    echo "✗ $values renders another Cilium Application with podNetworkMode=overlay than without it." >&2
+    status=1
+fi
 exit "$status"

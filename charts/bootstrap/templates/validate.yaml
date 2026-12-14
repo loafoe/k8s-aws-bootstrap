@@ -5,4 +5,5 @@
 {{- include "bootstrap.validateK3sValues" . -}}
 {{- end }}
 {{- include "bootstrap.validateCertificateValues" . -}}
+{{- include "bootstrap.validatePodNetworkValues" . -}}
 {{- include "bootstrap.validateArgocdSsoValues" . -}}

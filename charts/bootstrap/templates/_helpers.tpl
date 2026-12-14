@@ -103,6 +103,35 @@ bootSELinuxMode is the mode that release's AMI boots in; the user data switches 
 {{- end -}}
 
 {{/*
+How Cilium gives pods their IPs, from k3s-on-ec2's podNetworkMode: overlay (default, also when
+unset; kubernetes or cluster-pool IPAM on a VXLAN tunnel) or eni (AWS ENI IPAM, native routing
+over vpcCidr, cilium-operator on its own IRSA role ciliumOperatorRoleArn). isEni is "true" for
+eni, empty otherwise. k3s-on-ec2 refuses eni with dual-stack; so does this chart.
+*/}}
+{{- define "bootstrap.podNetworkMode" -}}
+{{- .Values.environmentConfig.bootstrap.podNetworkMode | default "overlay" -}}
+{{- end -}}
+{{- define "bootstrap.isEni" -}}
+{{- if eq (include "bootstrap.podNetworkMode" .) "eni" }}true{{ end -}}
+{{- end -}}
+{{- define "bootstrap.validatePodNetworkValues" -}}
+{{- $mode := include "bootstrap.podNetworkMode" . -}}
+{{- if not (has $mode (list "overlay" "eni")) -}}
+  {{- fail (printf "environmentConfig.bootstrap.podNetworkMode must be overlay or eni, got %q" $mode) -}}
+{{- end -}}
+{{- if eq $mode "eni" -}}
+  {{- if .Values.environmentConfig.bootstrap.enableDualStack -}}
+    {{- fail "environmentConfig.bootstrap.podNetworkMode eni does not support enableDualStack" -}}
+  {{- end -}}
+  {{- range $k := list "vpcCidr" "ciliumOperatorRoleArn" -}}
+    {{- if not (get $.Values.environmentConfig.bootstrap $k) -}}
+      {{- fail (printf "environmentConfig.bootstrap.%s is required with podNetworkMode=eni" $k) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Who issues the cluster's public certificates, from k3s-on-ec2's certificateIssuer: letsencrypt
 (default, also when unset) or acm, AWS Certificate Manager through the cluster's ACME endpoint.
 publicIssuer is the ClusterIssuer the Certificates reference.
