@@ -25811,7 +25811,7 @@ spec:
       # on fleet10, 2026-12-15 - see k3s-on-ec2 AGENTS.md). ip-mode only ever targets nodes that
       # actually have a backend pod, so a master with none is never a target. Overlay mode can't
       # use this: pod IPs there are VXLAN-only, unreachable by the NLB directly.
-      service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+      service.beta.kubernetes.io/aws-load-balancer-target-type: ip
   listeners:
     - name: http
       protocol: HTTP
