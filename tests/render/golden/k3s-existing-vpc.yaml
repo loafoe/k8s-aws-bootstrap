@@ -25812,7 +25812,7 @@ spec:
       # on fleet10, 2026-12-15 - see k3s-on-ec2 AGENTS.md). ip-mode only ever targets nodes that
       # actually have a backend pod, so a master with none is never a target. Overlay mode can't
       # use this: pod IPs there are VXLAN-only, unreachable by the NLB directly.
-      service.beta.kubernetes.io/aws-load-balancer-target-type: ip
+      service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
       # Only in an existing VPC (k3s-on-ec2's vpcId): the NLB names the cluster's public subnets.
       # LBC's discovery takes one kubernetes.io/role/elb subnet per AZ, and in a shared VPC that
       # can be another tenant's untagged subnet in an AZ the cluster has none in.
