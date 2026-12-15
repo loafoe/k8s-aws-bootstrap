@@ -23484,7 +23484,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/aws-ebs-csi-driver
-    targetRevision: aws-ebs-csi-driver-2.69.0-0.1.9
+    targetRevision: aws-ebs-csi-driver-2.70.0-0.1.10
     helm:
       valuesObject:
         aws-ebs-csi-driver:
