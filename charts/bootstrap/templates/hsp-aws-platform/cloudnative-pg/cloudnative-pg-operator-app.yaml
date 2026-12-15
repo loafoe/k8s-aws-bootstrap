@@ -13,7 +13,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/cloudnative-pg
-    targetRevision: cloudnative-pg-0.2.3
+    targetRevision: cloudnative-pg-0.2.4
     helm:
       valuesObject:
         cloudnative-pg:
