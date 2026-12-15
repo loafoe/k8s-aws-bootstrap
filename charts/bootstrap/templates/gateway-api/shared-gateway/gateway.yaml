@@ -25,6 +25,16 @@ spec:
       service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
       service.beta.kubernetes.io/aws-load-balancer-alpn-policy: HTTP2Preferred
       service.beta.kubernetes.io/aws-load-balancer-name: {{ printf "%s-gateway" .Values.environmentConfig.bootstrap.resourcePrefix }}
+      {{- if eq (include "bootstrap.isEni" .) "true" }}
+      # ENI mode gives pods real, VPC-routable IPs, so the NLB can target them directly:
+      # instance-mode (the default without this) registers every node, master included, as a
+      # target via its NodePort regardless of whether a backend pod runs there, so a master
+      # replacement drops traffic hashed to it until its health check evicts it (measured ~36s
+      # on fleet10, 2026-12-15 - see k3s-on-ec2 AGENTS.md). ip-mode only ever targets nodes that
+      # actually have a backend pod, so a master with none is never a target. Overlay mode can't
+      # use this: pod IPs there are VXLAN-only, unreachable by the NLB directly.
+      service.beta.kubernetes.io/aws-load-balancer-target-type: ip
+      {{- end }}
       {{- with .Values.environmentConfig.bootstrap.awsPublicSubnetIds }}
       # Only in an existing VPC (k3s-on-ec2's vpcId): the NLB names the cluster's public subnets.
       # LBC's discovery takes one kubernetes.io/role/elb subnet per AZ, and in a shared VPC that
