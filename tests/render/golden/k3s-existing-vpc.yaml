@@ -25805,6 +25805,21 @@ spec:
       service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
       service.beta.kubernetes.io/aws-load-balancer-alpn-policy: HTTP2Preferred
       service.beta.kubernetes.io/aws-load-balancer-name: acme-k3s-gateway
+      # Cilium's Gateway Service is a placeholder (dummy EndpointSlice 192.192.192.192:9999):
+      # real traffic is intercepted by cilium-agent's eBPF datapath at the node level, which any
+      # node can do, so target-type: ip is not an option here - it would route to that fake
+      # address and the Gateway would have zero working targets (tried and reverted live on
+      # fleet10, 2026-12-15; see k3s-on-ec2 AGENTS.md incident "the master doubles as the NAT
+      # instance" for the unrelated sibling finding from the same investigation). Instance-mode
+      # targeting every node including the master means a master replacement empties roughly a
+      # third of the target pool until the NLB's health check (10s interval, 3 failures) notices
+      # and evicts it - measured ~36s of dropped connections on fleet10. This selector excludes
+      # the master from the target pool entirely: any worker routes correctly via the same eBPF
+      # path, so the master never needs to be a target once one exists. A master replacement is
+      # then invisible to this Gateway's traffic. Tradeoff: a cluster with no worker yet (first
+      # boot, before Karpenter provisions one) has zero valid targets and the public Gateway is
+      # unreachable until one joins - nothing in the bootstrap path needs it before then.
+      service.beta.kubernetes.io/aws-load-balancer-target-node-labels: node-role.kubernetes.io/worker=true
       # Only in an existing VPC (k3s-on-ec2's vpcId): the NLB names the cluster's public subnets.
       # LBC's discovery takes one kubernetes.io/role/elb subnet per AZ, and in a shared VPC that
       # can be another tenant's untagged subnet in an AZ the cluster has none in.
