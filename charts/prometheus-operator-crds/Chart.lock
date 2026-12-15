@@ -1,6 +1,6 @@
 dependencies:
 - name: prometheus-operator-crds
   repository: oci://ghcr.io/prometheus-community/charts
-  version: 33.0.2
-digest: sha256:82138ea98afb05ef7dc5f29b0d819d5dbe8ea6e4259f93b55cefd374bd744f8f
-generated: "2026-12-13T11:34:47.736843+01:00"
+  version: 34.0.0
+digest: sha256:d32eeef2556ac9a97f409180afde7a63bb640870536255e06577a696920e6db0
+generated: "2026-12-15T12:19:43.087933696Z"
