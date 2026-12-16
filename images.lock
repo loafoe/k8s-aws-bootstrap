@@ -7,7 +7,6 @@ alpine/k8s:1.37.4
 # --- charts/amazon-eks-pod-identity-webhook
 public.ecr.aws/eks/amazon-eks-pod-identity-webhook:v0.6.19
 # --- charts/argocd
-ecr-public.aws.com/docker/library/redis:8.6.4-alpine
 public.ecr.aws/docker/library/redis:8.6.4-alpine
 quay.io/argoproj/argocd:v3.6.6
 # --- charts/aws-ebs-csi-driver
