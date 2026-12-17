@@ -1,0 +1,21 @@
+{{- if and .Values.features.spiffe.enabled .Values.features.spiffe.oidcDiscovery.enabled }}
+# The spiffe-oidc-discovery-provider subchart (spire-0.31.1) has no PodDisruptionBudget
+# template of its own, so this is a standalone object rather than a chart value. Applied
+# after the spire Application (sync-wave 13 in spire-app.yaml) so the Deployment it
+# selects already exists by the time this is created.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: spire-spiffe-oidc-discovery-provider
+  namespace: spire-server
+  annotations:
+    argocd.argoproj.io/sync-wave: "14"
+  labels:
+    app.kubernetes.io/managed-by: argocd
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: spire
+      app.kubernetes.io/name: spiffe-oidc-discovery-provider
+{{- end }}

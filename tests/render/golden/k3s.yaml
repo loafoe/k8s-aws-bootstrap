@@ -117,6 +117,28 @@ metadata:
     pod-security.kubernetes.io/enforce: restricted
 
 ---
+# Source: bootstrap/templates/spiffe/spire-oidc-pdb.yaml
+# The spiffe-oidc-discovery-provider subchart (spire-0.31.1) has no PodDisruptionBudget
+# template of its own, so this is a standalone object rather than a chart value. Applied
+# after the spire Application (sync-wave 13 in spire-app.yaml) so the Deployment it
+# selects already exists by the time this is created.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: spire-spiffe-oidc-discovery-provider
+  namespace: spire-server
+  annotations:
+    argocd.argoproj.io/sync-wave: "14"
+  labels:
+    app.kubernetes.io/managed-by: argocd
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: spire
+      app.kubernetes.io/name: spiffe-oidc-discovery-provider
+
+---
 # Source: bootstrap/templates/aws/pod-identity-webhook-heal-cronjob.yaml
 # ---------------------------------------------------------------------------
 # Self-healing CronJob: restart IRSA-dependent workloads that were admitted
@@ -24884,6 +24906,20 @@ spec:
               
               owner: "team"
             enabled: true
+            # 2 replicas spread across nodes: a single Karpenter drift/consolidation
+            # eviction of the one prior replica took the public /keys endpoint down for
+            # remote gateways validating SPIFFE JWT-SVIDs (503s) until the replacement pod
+            # became ready. whenUnsatisfiable: ScheduleAnyway (not a hard anti-affinity) so
+            # a temporary one-node squeeze can't leave a replica Pending instead of Running.
+            replicaCount: 2
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: ScheduleAnyway
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/instance: spire
+                    app.kubernetes.io/name: spiffe-oidc-discovery-provider
             resources:
               requests:
                 cpu: 25m

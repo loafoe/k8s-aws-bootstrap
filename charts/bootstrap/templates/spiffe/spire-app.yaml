@@ -71,6 +71,20 @@ spec:
               {{- include "bootstrap.ownerLabels" . | nindent 14 }}
             {{- if .Values.features.spiffe.oidcDiscovery.enabled }}
             enabled: true
+            # 2 replicas spread across nodes: a single Karpenter drift/consolidation
+            # eviction of the one prior replica took the public /keys endpoint down for
+            # remote gateways validating SPIFFE JWT-SVIDs (503s) until the replacement pod
+            # became ready. whenUnsatisfiable: ScheduleAnyway (not a hard anti-affinity) so
+            # a temporary one-node squeeze can't leave a replica Pending instead of Running.
+            replicaCount: 2
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: ScheduleAnyway
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/instance: spire
+                    app.kubernetes.io/name: spiffe-oidc-discovery-provider
             resources:
               requests:
                 cpu: 25m
