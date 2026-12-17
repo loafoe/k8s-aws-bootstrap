@@ -61,10 +61,15 @@
 # Tetragon/Hubble flow logs is from the base execve sensor's exec events for the curl calls
 # this baseline note describes (full argv, including the real `X-aws-ec2-metadata-token: ...`
 # header value), which is a separate, always-on data path from this TracingPolicy. See
-# charts/tetragon/values.yaml's exportDenyList (drops setup-policy-routes' own curl execs from
-# export) and redactionFilters (redacts the token value from any other caller's exec args) for
-# the fix. Nothing changed here: matchParentBinaries is still broken for kprobes (#5069 above),
-# so curl-under-setup-policy-routes stays un-excluded from this policy's own Post, on purpose.
+# charts/tetragon/values.yaml's exportDenyList (drops setup-policy-routes' whole direct child
+# process tree, curl included, from the JSON export) and redactionFilters (redacts the token
+# value from any other caller's exec args) for the fix. Confirmed live that the exportDenyList
+# line does not touch this policy's own Post for curl - tetragon_policy_events_total{binary=
+# "/usr/bin/curl",policy="imds-access"} keeps incrementing even though export-stdout shows zero
+# curl-sourced imds-access events, because that denylist is export-only (see the comment above
+# exportDenyList in values.yaml). Nothing changed here: matchParentBinaries is still broken for
+# kprobes (#5069 above), so curl-under-setup-policy-routes stays un-excluded from this policy's
+# own Post, on purpose.
 #
 # Binary list confirmed from live per-binary tetragon_policy_events_total{policy="imds-access"}
 # on dip-ce-k3s-eu right before this change (per node, since policy creation): amazon-ssm-agent
