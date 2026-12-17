@@ -68,45 +68,59 @@ tetragon:
       {"binary_regex":["(^|/)pg_isready$"]}
       {"binary_regex":["(^|/)ip6?tables$"],"arguments_regex":["KUBE-KUBELET-CANARY"]}
       {"binary_regex":["(^|/)setup-policy-routes$"]}
-      {"parent_binary_regex":["(^|/)setup-policy-routes$"]}
+      {"binary_regex":["(^|/)(curl|logger|date|mkdir|cat|sed|grep|ip|tail|sort|touch|stat|rm|rmdir)$"],"parent_binary_regex":["(^|/)setup-policy-routes$"]}
     exportFileCompress: true
 
     # 2026-12-17: the line above started as two binary-enumerated lines (rm/rmdir, then curl -
-    # see git history) but setup-policy-routes' tree is bigger than either: confirmed live on
-    # dip-ce-k3s-eu (export-stdout, 5-10min samples across all 5 node pods) that it also
-    # directly execs logger, date, mkdir, cat, sed, grep, ip and tail/sort/touch/stat, none of
-    # which were covered by the narrower lines - they kept showing up as separate top-level
-    # exec/exit events. Dropped the binary_regex from this line entirely so it matches by
-    # parent alone: every direct child of setup-policy-routes, present or future, without
-    # enumerating them one at a time again. This is the same parent_binary_regex Go-side export
-    # filter as before (not the in-kernel matchParentBinaries selector broken by
-    # cilium/tetragon#5069 - see tracingpolicy-imds-access.yaml), just without an extra field
-    # narrowing which binary it applies to.
+    # see git history), then briefly a single parent_binary_regex-only line meant to match every
+    # direct child of setup-policy-routes without enumerating them (curl, logger, date, mkdir,
+    # cat, sed, grep, ip, tail, sort, touch, stat - all confirmed live on dip-ce-k3s-eu via
+    # export-stdout, 5-10min samples across all 5 node pods, as execs of setup-policy-routes
+    # that the narrower lines didn't cover).
     #
-    # Checked whether this also blinds the imds-access TracingPolicy's curl detection, since
-    # curl is one of these children and its tcp_connect kprobe Post is the one deliberately-
-    # kept-visible signal in this tree (see tracingpolicy-imds-access.yaml - matchParentBinaries
-    # can't exclude it there either, for the same #5069 reason). It does not: this denylist is
-    # scoped to the JSON export only (the comment above this block says so), and confirmed live
-    # via each tetragon pod's own /metrics - tetragon_policy_events_total{binary="/usr/bin/curl"
-    # ,policy="imds-access"} kept incrementing (36-48 per pod over the same window) while
-    # export-stdout showed zero curl-sourced imds-access events. So the Prometheus counter (what
-    # an alert on baseline deviation would key on) is unaffected; only the noisy, redaction-
-    # dependent JSON log entry is trimmed for this already-understood baseline. Also confirmed
-    # live: none of setup-policy-routes' other children (logger/date/mkdir/cat/sed/grep/ip/tail/
-    # sort/touch/stat/rm/rmdir) ever increment any policy's counter - this line only affects
-    # otherwise-uninteresting execve noise for every binary checked.
+    # That parent_binary_regex-only line loaded without error (confirmed via the tetragon
+    # container's own log: "config settings" and "Starting JSON exporter" both echoed back
+    # deny_list:{parent_binary_regex:"(^|/)setup-policy-routes$"} correctly) but did not
+    # actually filter anything at runtime - confirmed live by a surviving mkdir exec/exit pair
+    # in export-stdout with parent.binary="/usr/bin/setup-policy-routes", on a pod that had
+    # loaded that exact config. binary_regex alone (the setup-policy-routes line above) was
+    # reconfirmed working in the same window (zero top-level setup-policy-routes events). So
+    # this is a second, distinct "loads clean, silently never matches" bug in this filter
+    # engine on Tetragon 1.8.0, on top of the event_set-combination one in the comment below:
+    # parent_binary_regex does not work as the *only* field in a deny_list entry, same as how
+    # event_set doesn't work combined with other fields. Both times the daemon's own config
+    # dump and gRPC request log were useless as a signal - only reading the actual exported
+    # events proved it. Do not reintroduce a parent_binary_regex-only line until this is
+    # re-verified live against a newer Tetragon release; for now binary_regex must always be
+    # paired alongside it, same shape as the original rm/rmdir line, just with every binary this
+    # script directly execs listed in one alternation instead of enumerating separate lines.
     #
-    # One residual case left on purpose: curl's own child - /usr/bin/logger, invoked only when
-    # curl's -f flag sees a failed request, to syslog the error - still exports as its own
-    # top-level event, because its parent is curl, not setup-policy-routes (a grandchild, one
-    # hop further than this line's parent_binary_regex reaches). Not worth widening to
-    # parent_binary_regex:["...setup-policy-routes$","...curl$"] for: curl is a generic tool
-    # used all over this cluster, so matching "parent is curl" would also drop every other
-    # pod's curl-piped-to-something child process, which is exactly the kind of event this
-    # denylist should not blind. That logger event's cached "parent" field still carries curl's
-    # arguments, but redactionFilters below already strips the token value out of it wherever it
-    # is cached, so nothing sensitive is left in this residual sighting.
+    # Checked whether this (and its predecessor, the curl-only line) blinds the imds-access
+    # TracingPolicy's curl detection, since curl is one of these children and its tcp_connect
+    # kprobe Post is the one deliberately-kept-visible signal in this tree (see
+    # tracingpolicy-imds-access.yaml - matchParentBinaries can't exclude it there either, for
+    # the same #5069 reason). It does not: this denylist is scoped to the JSON export only (the
+    # comment above this block says so), and confirmed live via each tetragon pod's own
+    # /metrics - tetragon_policy_events_total{binary="/usr/bin/curl",policy="imds-access"} kept
+    # incrementing (36-48 per pod over the same window) while export-stdout showed zero
+    # curl-sourced imds-access events. So the Prometheus counter (what an alert on baseline
+    # deviation would key on) is unaffected; only the noisy, redaction-dependent JSON log entry
+    # is trimmed for this already-understood baseline. Also confirmed live: none of
+    # setup-policy-routes' other children (logger/date/mkdir/cat/sed/grep/ip/tail/sort/touch/
+    # stat/rm/rmdir) ever increment any policy's counter - this line only affects otherwise-
+    # uninteresting execve noise for every binary checked.
+    #
+    # One residual case left on purpose: curl's own child - /usr/bin/logger, invoked when curl
+    # sees a failed request (the script's curls use -f), to syslog the error - still exports as
+    # its own top-level event, because its parent is curl, not setup-policy-routes (a
+    # grandchild, one hop further than this line's parent_binary_regex reaches, and binary_regex
+    # here doesn't include "logger" generically - only as a direct child of setup-policy-routes,
+    # which this grandchild case isn't). Not worth widening to also match "parent is curl": curl
+    # is a generic tool used all over this cluster, so matching any child of curl would also
+    # drop every other pod's curl-piped-to-something child process, which is exactly the kind of
+    # event this denylist should not blind. That logger event's cached "parent" field still
+    # carries curl's arguments, but redactionFilters below already strips the token value out of
+    # it wherever it is cached, so nothing sensitive is left in this residual sighting.
 
     # 2026-12-17: redact IMDSv2 token values (and a few other credential-bearing argument
     # shapes) from the args field of exported exec events, on top of the exportDenyList above.
