@@ -69,7 +69,39 @@ tetragon:
       {"binary_regex":["(^|/)ip6?tables$"],"arguments_regex":["KUBE-KUBELET-CANARY"]}
       {"binary_regex":["(^|/)setup-policy-routes$"]}
       {"binary_regex":["(^|/)(rm|rmdir)$"],"parent_binary_regex":["(^|/)setup-policy-routes$"]}
+      {"binary_regex":["(^|/)curl$"],"parent_binary_regex":["(^|/)setup-policy-routes$"]}
     exportFileCompress: true
+
+    # 2026-12-17: redact IMDSv2 token values (and a few other credential-bearing argument
+    # shapes) from the args field of exported exec events, on top of the exportDenyList above.
+    #
+    # Root cause of the leak this closes: setup-policy-routes' own refresh-policy-routes@<iface>
+    # curl calls (see tracingpolicy-imds-access.yaml's baseline note - ~5-10k/node/day) get the
+    # token via a PUT to the IMDSv2 token endpoint, then pass it right back as the literal
+    # `X-aws-ec2-metadata-token: <token>` header on every follow-up GET. Tetragon's base execve
+    # sensor (always on, independent of the TracingPolicies in templates/) captures a process's
+    # full argv for every exec, so that header - including the real token value, not just its
+    # name - lands in the "arguments" field of the exported JSON for each of those curl execs.
+    # The imds-access TracingPolicy's own tcp_connect kprobe does NOT leak this: it only ever
+    # captures the destination sock, never args. The curl exec line directly above drops the
+    # dominant, known-safe source of these events from export entirely, but redaction is the
+    # real fix: it also covers any other caller of the token endpoint (ssm-agent, a future
+    # script, an attacker reusing the same header) that the deny-list line isn't scoped to,
+    # without going blind to that caller's exec event the way a broader deny-list entry would.
+    #
+    # Each line is one filter; `redact` entries are RE2 capture groups, and only the captured
+    # group is replaced with redact_str (default "*****"), so the rest of the command line -
+    # and the fact that IMDS was queried at all - stays visible. RE2 has no lookaround, so the
+    # IMDSv2 token filter relies on the literal ":" that follows "token" in the real header to
+    # tell it apart from the (non-sensitive) sibling "X-aws-ec2-metadata-token-ttl-seconds"
+    # header, where "-ttl-seconds" follows instead - not yet confirmed live against a real
+    # curl invocation; check `kubectl logs -c export-stdout` after rollout for a redacted
+    # "X-aws-ec2-metadata-token: *****" and no literal token value anywhere in the export.
+    redactionFilters: |-
+      {"redact": ["(?i)X-aws-ec2-metadata-token:\\s*([A-Za-z0-9+/=_-]+)"]}
+      {"redact": ["(?i)Authorization:\\s*(?:Bearer|Basic)\\s+(\\S+)"]}
+      {"redact": ["://[^/\\s:]+:([^@\\s]+)@"]}
+      {"binary_regex": ["(^|/)k3s$"], "redact": ["(?:--token|--agent-token|--server-token)[= ]+(\\S+)"]}
 
     # Exposes namespace/pod/workload on every event; pod association via the k8s API.
     enableK8sAPI: true

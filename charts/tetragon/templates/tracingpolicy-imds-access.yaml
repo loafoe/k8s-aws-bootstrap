@@ -56,6 +56,16 @@
 # --parents-map-enabled. Exclusion selector stays ahead of the general Post selector (first
 # match wins).
 #
+# 2026-12-17: this policy's own events never carry process args (tcp_connect's only arg is
+# the sock), so it cannot leak the IMDSv2 token itself - the leak reported against exported
+# Tetragon/Hubble flow logs is from the base execve sensor's exec events for the curl calls
+# this baseline note describes (full argv, including the real `X-aws-ec2-metadata-token: ...`
+# header value), which is a separate, always-on data path from this TracingPolicy. See
+# charts/tetragon/values.yaml's exportDenyList (drops setup-policy-routes' own curl execs from
+# export) and redactionFilters (redacts the token value from any other caller's exec args) for
+# the fix. Nothing changed here: matchParentBinaries is still broken for kprobes (#5069 above),
+# so curl-under-setup-policy-routes stays un-excluded from this policy's own Post, on purpose.
+#
 # Binary list confirmed from live per-binary tetragon_policy_events_total{policy="imds-access"}
 # on dip-ce-k3s-eu right before this change (per node, since policy creation): amazon-ssm-agent
 # ~215-220, ssm-agent-worker ~1626-1632, ssm-document-worker ~523-534 - all three are part of
