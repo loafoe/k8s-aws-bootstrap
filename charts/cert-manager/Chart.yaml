@@ -1,9 +1,9 @@
 apiVersion: v2
 name: cert-manager
-version: 0.1.3
+version: 0.1.4
 description: Thin wrapper for cert-manager
 dependencies:
   - name: cert-manager
     # renovate: datasource=docker depName=quay.io/jetstack/charts/cert-manager
-    version: "v1.21.3"
+    version: "v1.22.0"
     repository: "oci://quay.io/jetstack/charts"

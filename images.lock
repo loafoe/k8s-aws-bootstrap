@@ -19,10 +19,10 @@ public.ecr.aws/ebs-csi-driver/aws-ebs-csi-driver:v1.70.0
 # --- charts/aws-load-balancer-controller
 public.ecr.aws/eks/aws-load-balancer-controller:v3.8.0
 # --- charts/cert-manager
-quay.io/jetstack/cert-manager-cainjector:v1.21.3
-quay.io/jetstack/cert-manager-controller:v1.21.3
-quay.io/jetstack/cert-manager-startupapicheck:v1.21.3
-quay.io/jetstack/cert-manager-webhook:v1.21.3
+quay.io/jetstack/cert-manager-cainjector:v1.22.0
+quay.io/jetstack/cert-manager-controller:v1.22.0
+quay.io/jetstack/cert-manager-startupapicheck:v1.22.0
+quay.io/jetstack/cert-manager-webhook:v1.22.0
 # --- charts/cilium
 quay.io/cilium/cilium-envoy:v1.39.6-1797429936-be3ad306cce229ce1db92133f22896ce20ebaae8@sha256:1e8c95f83ea8b4837790e8277d0cacf585e8dfca29bcb0807967bc1a2c6e8411
 quay.io/cilium/cilium:v1.20.6@sha256:1c74d06a0214bb81b427a4b1f975834664348aad8519b0a1b070b90a0db6fee7
