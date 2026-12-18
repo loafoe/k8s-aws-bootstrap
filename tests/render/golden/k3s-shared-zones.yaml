@@ -24884,7 +24884,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/prometheus-operator-crds
-    targetRevision: prometheus-operator-crds-33.0.2-0.1.1
+    targetRevision: prometheus-operator-crds-34.0.0-0.1.2
     helm:
       releaseName: prometheus-operator-crds
   destination:
