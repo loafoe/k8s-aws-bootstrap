@@ -40,7 +40,7 @@ registry.k8s.io/descheduler/descheduler:v0.37.0
 # --- charts/external-dns
 registry.k8s.io/external-dns/external-dns:v0.24.0
 # --- charts/external-secrets
-ghcr.io/external-secrets/external-secrets:v2.15.0
+ghcr.io/external-secrets/external-secrets:v3.0.0
 # --- charts/karpenter
 public.ecr.aws/karpenter/controller:1.15.4@sha256:b3d0fa588cfe130f92ad21eab538cf88ce77fe72a1747b515b42b1b5de0fbedf
 # --- charts/kube-prometheus-stack

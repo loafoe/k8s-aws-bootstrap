@@ -1,6 +1,6 @@
 dependencies:
 - name: external-secrets
   repository: oci://ghcr.io/external-secrets/charts
-  version: 2.15.0
-digest: sha256:2d5e6f694fe875b0a59d8a9697a0989c83505c6c7503eb4774301699246dc88d
-generated: "2026-12-13T11:34:02.155747+01:00"
+  version: 3.0.0
+digest: sha256:101da22bfafe759d7df3d3e212b3af5c84b3c08e668b9e20f718ecbae096c9ea
+generated: "2026-12-19T00:23:39.645240365Z"
