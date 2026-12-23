@@ -88,7 +88,7 @@ features:
   shutdown:
     enabled: false
     # renovate: datasource=docker depName=alpine/k8s
-    image: alpine/k8s:1.37.4
+    image: alpine/k8s:1.38.0
 
 # Argo CD itself (templates/argo-cd/argocd-app.yaml)
 argocd:
