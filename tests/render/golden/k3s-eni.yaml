@@ -24535,7 +24535,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/karpenter
-    targetRevision: karpenter-1.15.4-0.1.9
+    targetRevision: karpenter-1.15.5-0.1.10
     helm:
       valuesObject:
         karpenter:
