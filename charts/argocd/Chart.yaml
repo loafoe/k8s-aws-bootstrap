@@ -1,9 +1,9 @@
 apiVersion: v2
 name: argocd
-version: 0.1.31
+version: 0.1.32
 description: Thin wrapper for Argo CD
 dependencies:
   - name: argo-cd
     # renovate: datasource=docker depName=ghcr.io/argoproj/argo-helm/argo-cd
-    version: "10.20.13"
+    version: "10.20.14"
     repository: "oci://ghcr.io/argoproj/argo-helm"
