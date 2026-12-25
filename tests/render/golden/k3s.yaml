@@ -24337,7 +24337,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/external-secrets
-    targetRevision: external-secrets-2.15.0-0.1.6
+    targetRevision: external-secrets-3.0.0-0.1.7
     helm:
       valuesObject:
         external-secrets:
