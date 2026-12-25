@@ -88,12 +88,27 @@ if [ -n "$missing" ]; then
 else
     echo "✓ argocd.sso on configures OIDC with PKCE and the admin groups"
 fi
+# viewerGroups get role:readonly, and groupsClaim moves the roles to that claim
+app="$(render "$values" "${sso[@]}" --set 'argocd.sso.viewerGroups={acme:viewers}' --set argocd.sso.groupsClaim=app_roles --show-only templates/argo-cd/argocd-app.yaml)"
+missing=""
+for line in '                requestedScopes: [openid, profile, email, offline_access]' '              scopes: "[app_roles]"' \
+    '                g, acme:viewers, role:readonly'; do
+    grep -qxF -- "$line" <<<"$app" || missing+="${missing:+, }'${line#"${line%%[! ]*}"}'"
+done
+if [ -n "$missing" ]; then
+    echo "✗ argocd.sso viewers/groupsClaim: the argocd Application lacks $missing" >&2
+    status=1
+else
+    echo "✓ argocd.sso viewerGroups and groupsClaim"
+fi
 refusals=( # --set value, then the error it must fail with
     argocd.sso.issuerUrl= "issuerUrl must be an https URL"
     argocd.sso.issuerUrl=http://issuer.example.com "issuerUrl must be an https URL"
     argocd.sso.clientId= "clientId is required"
     argocd.sso.adminGroups=null "adminGroups is required"
-    "argocd.sso.adminGroups={a b }" "adminGroups entries must be"
+    "argocd.sso.adminGroups={a b }" "adminGroups and viewerGroups entries must be"
+    "argocd.sso.viewerGroups={a b }" "adminGroups and viewerGroups entries must be"
+    'argocd.sso.groupsClaim=a]b' "groupsClaim must be a plain claim name"
 )
 for ((i = 0; i < ${#refusals[@]}; i += 2)); do
     set_arg="${refusals[i]}" want="${refusals[i + 1]}"

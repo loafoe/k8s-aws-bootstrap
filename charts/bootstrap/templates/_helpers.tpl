@@ -168,10 +168,13 @@ publicIssuer is the ClusterIssuer the Certificates reference.
   {{- if not $sso.adminGroups -}}
     {{- fail "argocd.sso.adminGroups is required when argocd.sso is enabled: without it no SSO user gets a role" -}}
   {{- end -}}
-  {{- range $sso.adminGroups -}}
+  {{- if and $sso.groupsClaim (not (regexMatch "^[A-Za-z][A-Za-z0-9_]*$" $sso.groupsClaim)) -}}
+    {{- fail (printf "argocd.sso.groupsClaim must be a plain claim name, got %q" $sso.groupsClaim) -}}
+  {{- end -}}
+  {{- range concat $sso.adminGroups ($sso.viewerGroups | default list) -}}
     {{- /* each group becomes a policy.csv line as it is: no field separator, quote or line break */ -}}
     {{- if or (not .) (regexMatch "[,\"\\r\\n]" .) (ne (trim .) .) -}}
-      {{- fail (printf "argocd.sso.adminGroups entries must be non-empty, without commas, quotes, line breaks or surrounding spaces, got %q" .) -}}
+      {{- fail (printf "argocd.sso.adminGroups and viewerGroups entries must be non-empty, without commas, quotes, line breaks or surrounding spaces, got %q" .) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

@@ -96,12 +96,16 @@ argocd:
   # argocd-server runs the authorization code flow with PKCE as a public client, so there is
   # no client secret: register the client as public, with redirect URI
   # https://argocd.<clusterFqdn>/auth/callback. Members of adminGroups (values of the ID
-  # token's groups claim) get role:admin; everyone else who logs in gets no role.
+  # token's groups claim) get role:admin, those of viewerGroups role:readonly; everyone else
+  # who logs in gets no role. groupsClaim names another claim to read them from (and stops
+  # requesting the non-standard groups scope).
   sso:
     enabled: false
     issuerUrl: ""
     clientId: ""
     adminGroups: []
+    viewerGroups: []
+    groupsClaim: ""
 
 environmentConfig:
   # Top-level config

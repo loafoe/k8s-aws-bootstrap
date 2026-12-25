@@ -38,11 +38,21 @@ spec:
                 issuer: {{ .issuerUrl | quote }}
                 clientID: {{ .clientId | quote }}
                 enablePKCEAuthentication: true
+                {{- if .groupsClaim }}
+                requestedScopes: [openid, profile, email, offline_access]
+                {{- end }}
             rbac:
-              # The groups claim (scopes: [groups], the chart default) of argocd.sso.adminGroups
+              {{- with .groupsClaim }}
+              scopes: "[{{ . }}]"
+              {{- end }}
+              # argocd.sso.adminGroups and viewerGroups, as values of the claim in scopes
+              # (the chart default, [groups], unless groupsClaim names another)
               policy.csv: |
                 {{- range .adminGroups }}
                 g, {{ . }}, role:admin
+                {{- end }}
+                {{- range .viewerGroups }}
+                g, {{ . }}, role:readonly
                 {{- end }}
               {{- end }}{{ end }}
           server:
