@@ -42,7 +42,7 @@ registry.k8s.io/external-dns/external-dns:v0.24.0
 # --- charts/external-secrets
 ghcr.io/external-secrets/external-secrets:v3.0.0
 # --- charts/karpenter
-public.ecr.aws/karpenter/controller:1.15.5@sha256:f8c377b7751124bc1cbddf715d20d3b944e9b79f7bec67be677891e6b2ac1faa
+public.ecr.aws/karpenter/controller:1.16.0@sha256:d1f8b8dcfaa32613bebf380f3d8138dc26d7c515ddf98054518e655bf89fce06
 # --- charts/kube-prometheus-stack
 docker.io/grafana/grafana:13.3.0-distroless
 ghcr.io/jkroepke/kube-webhook-certgen:1.11.1
