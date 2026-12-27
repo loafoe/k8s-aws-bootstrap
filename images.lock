@@ -5,7 +5,7 @@
 # --- charts/bootstrap (jobs + shutdown)
 alpine/k8s:1.38.0
 # --- charts/amazon-eks-pod-identity-webhook
-public.ecr.aws/eks/amazon-eks-pod-identity-webhook:v0.6.19
+public.ecr.aws/eks/amazon-eks-pod-identity-webhook:v0.6.20
 # --- charts/argocd
 public.ecr.aws/docker/library/redis:8.6.4-alpine
 quay.io/argoproj/argocd:v3.6.7
