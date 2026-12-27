@@ -8,6 +8,9 @@ would bring its own (nodeadm) next to this one.
 {{- define "bootstrap.karpenter.k3sUserData" }}
 {{- $selinuxMode := include "bootstrap.selinuxMode" . }}
 {{- $bootSELinuxMode := include "bootstrap.bootSELinuxMode" . }}
+{{- /* Kubernetes 1.38 removed the InPlacePodVerticalScaling gate: kubelet refuses to start if it is named. */}}
+{{- $k3sVersion := .Values.environmentConfig.bootstrap.k3sVersion }}
+{{- $inPlaceResizeGA := and $k3sVersion (semverCompare ">=1.38.0-0" $k3sVersion) }}
     #!/bin/bash
     set -e
 
@@ -236,8 +239,8 @@ would bring its own (nodeadm) next to this one.
     for attempt in $(seq 1 "$k3s_install_attempts"); do
       wait_for_rpm_lock
       if curl -sfL https://get.k3s.io | sh -s - \
-        --node-name kworker-$INSTANCE_ID \
-        --kubelet-arg="feature-gates=InPlacePodVerticalScaling=true" \
+        --node-name kworker-$INSTANCE_ID \{{ if not $inPlaceResizeGA }}
+        --kubelet-arg="feature-gates=InPlacePodVerticalScaling=true" \{{ end }}
         --kubelet-arg="provider-id=aws:///$AZ/$INSTANCE_ID" \
         --kubelet-arg="cloud-provider=external" \
         --kubelet-arg="register-with-taints=karpenter.sh/unregistered=true:NoExecute,node.cilium.io/agent-not-ready=true:NoSchedule" \
