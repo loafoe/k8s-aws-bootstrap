@@ -1,6 +1,6 @@
 dependencies:
 - name: amazon-eks-pod-identity-webhook
   repository: https://jkroepke.github.io/helm-charts/
-  version: 2.7.1
-digest: sha256:a50f300183e97809336cf54266fb599356efa40c1586d913a9127c6d8677d485
-generated: "2026-12-27T00:26:53.452598549Z"
+  version: 2.8.0
+digest: sha256:d77a9c1f6dd20614fe83b7e505513aecb5c1d730e100948826727d9be3018f2c
+generated: "2026-12-28T00:27:21.268027681Z"
