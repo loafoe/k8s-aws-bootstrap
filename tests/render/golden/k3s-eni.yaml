@@ -24891,7 +24891,7 @@ spec:
   source:
     repoURL: https://github.com/loafoe/k8s-aws-bootstrap
     path: charts/spire
-    targetRevision: spire-0.31.1-0.1.12
+    targetRevision: spire-0.31.2-0.1.13
     helm:
       valuesObject:
         spire:
